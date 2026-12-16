@@ -1,6 +1,11 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Pemilik\KategoriController;
+use App\Http\Controllers\Pemilik\MasterDataController;
+use App\Http\Controllers\Pemilik\ProdukController;
+use App\Http\Controllers\Pemilik\StafController;
+use App\Http\Controllers\Pemilik\SupplierController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [AuthController::class, 'home'])->name('home');
@@ -23,6 +28,25 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::prefix('pemilik')->name('pemilik.')->middleware('role:pemilik')->group(function () {
         Route::view('/dasbor', 'pemilik.dasbor', ['activeMenu' => 'dasbor'])->name('dasbor');
         Route::view('/daftar-belanja', 'pemilik.daftar-belanja', ['activeMenu' => 'belanja'])->name('daftar-belanja');
+
+        // Master Data Produk, Kategori & Pemasok (FR-02, FR-03)
+        Route::get('/master-data', [MasterDataController::class, 'index'])->name('master-data');
+        Route::post('/produk', [ProdukController::class, 'store'])->name('produk.store');
+        Route::patch('/produk/{produk}', [ProdukController::class, 'update'])->name('produk.update');
+        Route::delete('/produk/{produk}', [ProdukController::class, 'destroy'])->name('produk.destroy');
+
+        Route::post('/kategori', [KategoriController::class, 'store'])->name('kategori.store');
+        Route::patch('/kategori/{kategori}', [KategoriController::class, 'update'])->name('kategori.update');
+        Route::delete('/kategori/{kategori}', [KategoriController::class, 'destroy'])->name('kategori.destroy');
+
+        Route::post('/supplier', [SupplierController::class, 'store'])->name('supplier.store');
+        Route::patch('/supplier/{supplier}', [SupplierController::class, 'update'])->name('supplier.update');
+        Route::delete('/supplier/{supplier}', [SupplierController::class, 'destroy'])->name('supplier.destroy');
+
+        // Kelola Akun Staf Gudang (FR-10)
+        Route::get('/staf', [StafController::class, 'index'])->name('staf.index');
+        Route::post('/staf', [StafController::class, 'store'])->name('staf.store');
+        Route::patch('/staf/{user}/status', [StafController::class, 'toggleStatus'])->name('staf.toggle-status');
     });
 });
 

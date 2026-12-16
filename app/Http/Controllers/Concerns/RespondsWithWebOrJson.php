@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -72,5 +73,15 @@ trait RespondsWithWebOrJson
         return redirect()
             ->route($redirectRoute, $routeParams)
             ->with('error_banner', $message);
+    }
+
+    /**
+     * Memeriksa apakah QueryException berasal dari pelanggaran foreign key (PostgreSQL 23503 / SQLite 23000).
+     */
+    protected function isForeignKeyViolation(QueryException $exception): bool
+    {
+        $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
+
+        return in_array($sqlState, ['23503', '23000'], true);
     }
 }
