@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\TransaksiStokFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class TransaksiStok extends Model
+{
+    /** @use HasFactory<TransaksiStokFactory> */
+    use HasFactory;
+
+    public const TIPE_MASUK = 'masuk';
+
+    public const TIPE_KELUAR = 'keluar';
+
+    /**
+     * Nama tabel basis data untuk entitas transaksi stok.
+     */
+    protected $table = 'transaksi_stok';
+
+    /**
+     * Atribut yang dapat diisi secara massal.
+     *
+     * @var list<string>
+     */
+    protected $fillable = [
+        'produk_id',
+        'user_id',
+        'tipe',
+        'jumlah',
+        'tanggal',
+        'catatan',
+    ];
+
+    /**
+     * Konversi tipe atribut model.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'produk_id' => 'integer',
+            'user_id' => 'integer',
+            'jumlah' => 'integer',
+            'tanggal' => 'date',
+        ];
+    }
+
+    /**
+     * Produk yang terlibat dalam transaksi ini.
+     *
+     * @return BelongsTo<Produk, $this>
+     */
+    public function produk(): BelongsTo
+    {
+        return $this->belongsTo(Produk::class, 'produk_id');
+    }
+
+    /**
+     * Pengguna yang mencatat transaksi ini.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * Jejak audit perubahan atas transaksi ini.
+     *
+     * @return HasMany<LogTransaksi, $this>
+     */
+    public function logTransaksi(): HasMany
+    {
+        return $this->hasMany(LogTransaksi::class, 'transaksi_id');
+    }
+}
