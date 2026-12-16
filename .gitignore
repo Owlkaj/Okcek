@@ -15,6 +15,8 @@
 /.zed
 /auth.json
 /database/*.sqlite*
+/doc
+/docs
 /node_modules
 /public/build
 /public/hot
