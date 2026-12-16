@@ -1,4 +1,10 @@
-@import 'tailwindcss';
+@import "@fontsource/poppins/400.css";
+@import "@fontsource/poppins/500.css";
+@import "@fontsource/poppins/600.css";
+@import "@fontsource/poppins/700.css";
+@import "lenis/dist/lenis.css";
+
+@import "tailwindcss";
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -6,6 +12,105 @@
 @source '../**/*.js';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  --okcek-forest: #0B1405;
+  --okcek-moss: #1F3D0D;
+  --okcek-olive: #4A7C0E;
+  --okcek-lime: #8FD728;
+  --okcek-neon: #C7F45B;
+  --okcek-pale: #EAFED6;
+  --okcek-white: #FFFFFF;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+    color: var(--okcek-forest);
+    background-color: var(--okcek-white);
+    background-image:
+      linear-gradient(rgba(11, 20, 5, 0.10), rgba(11, 20, 5, 0.12)),
+      linear-gradient(rgba(31, 61, 13, 0.06), rgba(31, 61, 13, 0.08)),
+      linear-gradient(rgba(234, 254, 214, 0.55), rgba(234, 254, 214, 0.55));
+  }
+}
+
+.okcek-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.okcek-surface-light {
+  background-color: var(--okcek-white);
+  background-image:
+    url('/assets/backgrounds/bg-light-mobile.svg'),
+    linear-gradient(rgba(11, 20, 5, 0.10), rgba(11, 20, 5, 0.12)),
+    linear-gradient(rgba(31, 61, 13, 0.06), rgba(31, 61, 13, 0.08)),
+    linear-gradient(rgba(234, 254, 214, 0.55), rgba(234, 254, 214, 0.55));
+  background-size: cover;
+  background-position: center;
+}
+
+@media (min-width: 640px) {
+  .okcek-surface-light {
+    background-image:
+      url('/assets/backgrounds/bg-light-canvas.svg'),
+      linear-gradient(rgba(11, 20, 5, 0.10), rgba(11, 20, 5, 0.12)),
+      linear-gradient(rgba(31, 61, 13, 0.06), rgba(31, 61, 13, 0.08)),
+      linear-gradient(rgba(234, 254, 214, 0.55), rgba(234, 254, 214, 0.55));
+    background-attachment: fixed;
+  }
+}
+
+.okcek-card {
+  background-color: var(--okcek-white);
+  background-image: linear-gradient(rgba(31, 61, 13, 0.03), rgba(31, 61, 13, 0.03));
+  border: 1px solid rgba(74, 124, 14, 0.22);
+}
+
+.okcek-tab-indicator {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  height: 2px;
+  background-color: var(--okcek-forest);
+  transform-origin: left center;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Focus ring Cyber Lime WCAG */
+:focus-visible {
+  outline: 2px solid #0B1405;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px #C7F45B;
+}
+
+.okcek-dark-surface :focus-visible {
+  outline: 2px solid #C7F45B;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .okcek-no-print {
+    display: none !important;
+  }
+  .okcek-surface-light {
+    background: #FFFFFF !important;
+  }
 }
