@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1192" height="1080" viewBox="0 0 1192 1080">
+  <defs>
+    <clipPath id="clip-path-1">
+      <path d="M0 0 L1192 0 L1192 1080 L0 1080 Z"/>
+    </clipPath>
+    <linearGradient id="linear-gradient-1" x1="-57.639" y1="82.317" x2="1249.639" y2="997.683" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0b1405" stop-opacity="0.09"/>
+      <stop offset="1" stop-color="#0b1405" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-2" x1="-57.639" y1="82.317" x2="1249.639" y2="997.683" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1f3d0d" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#1f3d0d" stop-opacity="0.09"/>
+    </linearGradient>
+    <filter id="filter-1" filterUnits="userSpaceOnUse" x="-188" y="-168" width="976" height="656" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="22"/></filter>
+    <radialGradient id="radial-gradient-1" cx="300" cy="160" r="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#eafed6" stop-opacity="0.16"/>
+      <stop offset="0.55" stop-color="#eafed6" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#eafed6" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="filter-2" filterUnits="userSpaceOnUse" x="-93" y="687" width="1376" height="486" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="17"/></filter>
+    <filter id="filter-3" filterUnits="userSpaceOnUse" x="756" y="-214" width="628" height="588" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="24"/></filter>
+    <radialGradient id="radial-gradient-2" cx="1070" cy="80" r="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4a7c0e" stop-opacity="0.08"/>
+      <stop offset="0.5" stop-color="#1f3d0d" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#4a7c0e" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="filter-4" filterUnits="userSpaceOnUse" x="736" y="666" width="648" height="608" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="24"/></filter>
+    <radialGradient id="radial-gradient-3" cx="1060" cy="970" r="250" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4a7c0e" stop-opacity="0.08"/>
+      <stop offset="0.5" stop-color="#1f3d0d" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#4a7c0e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <title>bg-light-canvas</title>
+  <g id="bg-light-canvas" clip-path="url(#clip-path-1)">
+    <rect id="lc-base" x="0" y="0" width="1192" height="1080" fill="#ffffff"/>
+    <rect id="lc-tint-sage" x="0" y="0" width="1192" height="1080" fill="#eafed6" opacity="0.55"/>
+    <rect id="lc-veil-dim" x="0" y="0" width="1192" height="1080" fill="url(#linear-gradient-1)"/>
+    <rect id="lc-veil-sage" x="0" y="0" width="1192" height="1080" fill="url(#linear-gradient-2)"/>
+    <g filter="url(#filter-1)">
+      <ellipse id="lc-glow-tl" cx="300" cy="160" rx="420" ry="260" fill="url(#radial-gradient-1)"/>
+    </g>
+    <g filter="url(#filter-2)">
+      <path id="lc-wave-bl" d="M-40 1100 L-40 740 C260 770 480 910 820 975 L1230 1030 L1230 1120 Z" fill="#4a7c0e" opacity="0.05"/>
+    </g>
+    <g filter="url(#filter-3)">
+      <ellipse id="lc-bloom-tr" cx="1070" cy="80" rx="240" ry="220" fill="url(#radial-gradient-2)"/>
+    </g>
+    <g filter="url(#filter-4)">
+      <ellipse id="lc-bloom-br" cx="1060" cy="970" rx="250" ry="230" fill="url(#radial-gradient-3)"/>
+    </g>
+    <path id="lc-curves" d="M770 -20 C880 125 1030 195 1210 220 M760 1100 C880 940 1030 860 1210 835 M-20 240 C110 310 145 500 -20 660" fill="none" stroke="#4a7c0e" stroke-miterlimit="10" opacity="0.16"/>
+    <path id="lc-diag-grid" d="M850 0 L1192 342 M940 0 L1192 252 M880 1080 L1192 768 M970 1080 L1192 858" fill="none" stroke="#4a7c0e" stroke-miterlimit="10" opacity="0.1"/>
+    <path id="lc-cube-facets" d="M1055 51 L1093.11 73 L1055 95 L1016.89 73 Z M1131 95 L1169.11 117 L1131 139 L1092.89 117 Z M1090 878 L1126.37 899 L1090 920 L1053.63 899 Z M1017 920 L1053.37 941 L1017 962 L980.63 941 Z" fill="#4a7c0e" opacity="0.08"/>
+    <path id="lc-cubes-hex" d="M1055 51 L1093.5 73 L1093.5 117 L1055 139 L1017.5 117 L1017.5 73 Z M1131 95 L1169.5 117 L1169.5 161 L1131 183 L1093.5 161 L1093.5 117 Z M1055 139 L1093.5 161 L1093.5 205 L1055 227 L1017.5 205 L1017.5 161 Z M1090 878 L1126.5 899 L1126.5 941 L1090 962 L1054.5 941 L1054.5 899 Z M1017 920 L1053.5 941 L1053.5 983 L1017 1004 L981.5 983 L981.5 941 Z M1090 962 L1126.5 983 L1126.5 1025 L1090 1046 L1054.5 1025 L1054.5 983 Z" fill="none" stroke="#1f3d0d" stroke-miterlimit="10" opacity="0.14"/>
+    <path id="lc-cubes-y" d="M1016.89 73 L1055 95 L1093.11 73 M1055.5 95 L1055.5 139 M1092.89 117 L1131 139 L1169.11 117 M1131.5 139 L1131.5 183 M1016.89 161 L1055 183 L1093.11 161 M1055.5 183 L1055.5 227 M1053.63 899 L1090 920 L1126.37 899 M1090.5 920 L1090.5 962 M980.63 941 L1017 962 L1053.37 941 M1017.5 962 L1017.5 1004 M1053.63 983 L1090 1004 L1126.37 983 M1090.5 1004 L1090.5 1046" fill="none" stroke="#4a7c0e" stroke-miterlimit="10" opacity="0.16"/>
+    <path id="lc-micro-dots" d="M24 990 L28 990 L28 994 L24 994 Z M42 990 L46 990 L46 994 L42 994 Z M60 990 L64 990 L64 994 L60 994 Z M78 990 L82 990 L82 994 L78 994 Z M24 1008 L28 1008 L28 1012 L24 1012 Z M42 1008 L46 1008 L46 1012 L42 1012 Z M60 1008 L64 1008 L64 1012 L60 1012 Z M78 1008 L82 1008 L82 1012 L78 1012 Z M24 1026 L28 1026 L28 1030 L24 1030 Z M42 1026 L46 1026 L46 1030 L42 1030 Z M60 1026 L64 1026 L64 1030 L60 1030 Z M78 1026 L82 1026 L82 1030 L78 1030 Z M920 24 L924 24 L924 28 L920 28 Z M938 24 L942 24 L942 28 L938 28 Z M956 24 L960 24 L960 28 L956 28 Z M920 42 L924 42 L924 46 L920 46 Z M938 42 L942 42 L942 46 L938 46 Z M956 42 L960 42 L960 46 L956 46 Z" fill="#1f3d0d" opacity="0.15"/>
+  </g>
+</svg>
