@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\DatabaseSecurity;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -22,6 +23,8 @@ return new class extends Migration
             $table->string('owner');
             $table->integer('expiration')->index();
         });
+
+        DatabaseSecurity::protectPublicTables(['cache', 'cache_locks']);
     }
 
     /**
@@ -29,7 +32,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('cache');
         Schema::dropIfExists('cache_locks');
+        Schema::dropIfExists('cache');
     }
 };

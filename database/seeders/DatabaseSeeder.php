@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -11,15 +10,11 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database.
+     * Seeder utama basis data Okcek (dilengkapi dengan seeder data sintetis).
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        // Seeder data sintetis (UserSeeder, KategoriSeeder, SupplierSeeder,
+        // ProdukSeeder, TransaksiStokSeeder) akan ditambahkan sesuai pembagian tugas tim.
     }
 }
