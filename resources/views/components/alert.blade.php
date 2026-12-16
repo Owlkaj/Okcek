@@ -5,8 +5,8 @@
 ])
 
 @php
-    $successMessage = $success ?? session('success');
-    $errorMessage = $error ?? session('error');
+    $successMessage = $success ?? session('status') ?? session('success');
+    $errorMessage = $error ?? session('error_banner') ?? session('error');
     $warningMessage = $warning ?? session('warning');
     $validationErrors = isset($errors) && $errors->any() ? $errors->all() : [];
 @endphp
@@ -40,7 +40,7 @@
                     type="button"
                     data-alert-close
                     aria-label="Tutup pemberitahuan"
-                    class="min-h-[36px] shrink-0 rounded-lg px-2.5 text-xs font-semibold text-[#1F3D0D] hover:bg-[#C7F45B]/50"
+                    class="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 shrink-0 items-center justify-center rounded-lg px-2.5 text-xs font-semibold text-[#1F3D0D] hover:bg-[#C7F45B]/50"
                 >
                     Tutup
                 </button>
@@ -71,7 +71,7 @@
                     type="button"
                     data-alert-close
                     aria-label="Tutup pesan kesalahan"
-                    class="min-h-[36px] shrink-0 rounded-lg px-2.5 text-xs font-semibold text-[#0B1405] hover:bg-[#EAFED6]"
+                    class="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 shrink-0 items-center justify-center rounded-lg px-2.5 text-xs font-semibold text-[#0B1405] hover:bg-[#EAFED6]"
                 >
                     Tutup
                 </button>
@@ -95,7 +95,7 @@
                     type="button"
                     data-alert-close
                     aria-label="Tutup peringatan"
-                    class="min-h-[36px] shrink-0 rounded-lg px-2.5 text-xs font-semibold text-[#1F3D0D] hover:bg-[#C7F45B]/50"
+                    class="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 shrink-0 items-center justify-center rounded-lg px-2.5 text-xs font-semibold text-[#1F3D0D] hover:bg-[#C7F45B]/50"
                 >
                     Tutup
                 </button>
@@ -129,7 +129,7 @@
                     type="button"
                     data-alert-close
                     aria-label="Tutup daftar kesalahan"
-                    class="min-h-[36px] shrink-0 rounded-lg px-2.5 text-xs font-semibold text-[#0B1405] hover:bg-[#C7F45B]/45"
+                    class="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 shrink-0 items-center justify-center rounded-lg px-2.5 text-xs font-semibold text-[#0B1405] hover:bg-[#C7F45B]/45"
                 >
                     Tutup
                 </button>

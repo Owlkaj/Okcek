@@ -3,7 +3,7 @@ import { initLenisScroll, initGsapAnimations, initQuickEntryDrawer } from './len
 import { initMotionUi } from './motion-ui';
 
 document.addEventListener('DOMContentLoaded', () => {
-  initLenisScroll();
+  window.__okcekLenis = initLenisScroll();
   initGsapAnimations();
   initQuickEntryDrawer();
   initMotionUi();

@@ -8,16 +8,24 @@
 
 @php
     $user = auth()->user();
-    $resolvedRole = strtolower($role ?? $user?->role ?? 'pemilik');
+    $resolvedRole = strtolower($role ?? $user?->role ?? 'staf');
     $isOwner = $resolvedRole === 'pemilik';
 
-    $displayName = $userName ?? $user?->name ?? ($isOwner ? 'Sari Rahmawati' : 'Raka Pratama');
+    $displayName = $userName ?? $user?->nama ?? ($isOwner ? 'Sari Rahmawati' : 'Raka Pratama');
     $roleLabel = $isOwner ? 'PEMILIK TOKO' : 'STAF GUDANG';
 
-    $words = preg_split('/\s+/', trim($displayName));
-    $initials = strtoupper(
-        substr($words[0] ?? 'O', 0, 1) . substr($words[1] ?? ($words[0] ?? 'K'), 0, 1)
-    );
+    $trimmedName = trim((string) $displayName);
+    $words = $trimmedName === '' ? [] : preg_split('/\s+/u', $trimmedName, -1, PREG_SPLIT_NO_EMPTY);
+    if (count($words) >= 2) {
+        $initials = mb_strtoupper(
+            mb_substr($words[0], 0, 1, 'UTF-8') . mb_substr($words[1], 0, 1, 'UTF-8'),
+            'UTF-8'
+        );
+    } elseif (count($words) === 1) {
+        $initials = mb_strtoupper(mb_substr($words[0], 0, 2, 'UTF-8'), 'UTF-8');
+    } else {
+        $initials = 'OK';
+    }
 
     $ownerMenus = [
         ['key' => 'dasbor',  'label' => 'Dasbor Pemilik',    'short' => 'Dasbor',  'href' => url('/pemilik/dasbor'),         'count' => null],
@@ -86,7 +94,7 @@
             <a
                 href="{{ url('/stok') }}"
                 data-motion-press
-                class="flex w-full min-h-[44px] items-center justify-center rounded-xl bg-[#8FD728] px-4 py-2.5 text-[13px] font-bold text-[#0B1405] transition-colors hover:bg-[#9ee038]"
+                class="flex w-full min-h-[44px] items-center justify-center rounded-xl bg-[#8FD728] px-4 py-2.5 text-[13px] font-bold text-[#0B1405] transition-colors hover:bg-[#C7F45B]"
             >
                 + Catat Stok Cepat
             </a>
@@ -137,6 +145,8 @@
         <button
             type="button"
             data-tablet-nav-open
+            aria-expanded="false"
+            aria-controls="tablet-nav-drawer"
             aria-label="Buka menu navigasi"
             class="hidden sm:inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[#C7F45B]/30 text-[#EAFED6] hover:bg-[#1F3D0D]"
         >
@@ -160,6 +170,7 @@
             type="button"
             aria-expanded="false"
             aria-controls="mobile-avatar-menu"
+            aria-label="Menu profil {{ $displayName }}"
             class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#C7F45B]/30 bg-[#1F3D0D]/75 px-3 text-xs font-bold text-[#EAFED6]"
         >
             <span>{{ $initials }}</span>
@@ -203,10 +214,14 @@
 {{-- 3. DRAWER MENU TABLET (640px-1023px) --}}
 <div
     id="tablet-nav-backdrop"
+    aria-hidden="true"
     class="okcek-no-print hidden fixed inset-0 z-40 bg-[#0B1405]/60 lg:hidden"
 ></div>
 <aside
     id="tablet-nav-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-hidden="true"
     data-lenis-prevent
     aria-label="Menu navigasi tablet"
     class="okcek-dark-surface okcek-no-print hidden fixed inset-y-0 left-0 z-50 w-[260px] flex-col justify-between overflow-y-auto bg-[#0B1405] p-5 text-[#EAFED6] lg:hidden"
@@ -217,13 +232,14 @@
             <button
                 type="button"
                 data-tablet-nav-close
+                aria-label="Tutup menu navigasi"
                 class="min-h-[44px] min-w-[44px] rounded-xl text-xs font-semibold text-[#C7F45B] hover:bg-[#1F3D0D]"
             >
                 Tutup
             </button>
         </div>
 
-        <nav class="space-y-1">
+        <nav class="space-y-1" aria-label="Menu aplikasi tablet">
             @foreach ($menus as $item)
                 @php $isActive = $activeMenu === $item['key']; @endphp
                 <a

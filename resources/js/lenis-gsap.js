@@ -57,6 +57,9 @@ export function destroyLenisScroll() {
     gsap.ticker.remove(tickerCallback);
     tickerCallback = null;
   }
+  if (window.__okcekLenis === lenisInstance) {
+    window.__okcekLenis = null;
+  }
   lenisInstance?.destroy();
   lenisInstance = null;
 }

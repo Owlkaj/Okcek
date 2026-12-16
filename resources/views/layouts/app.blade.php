@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title', 'Okcek') — Okcek</title>
+    @php $sectionTitle = trim($__env->yieldContent('title')); @endphp
+    <title>{{ $sectionTitle !== '' ? $sectionTitle . ' — Okcek' : 'Okcek' }}</title>
 
     <link rel="icon" type="image/svg+xml" href="{{ asset('assets/logo/okcek-icon.svg') }}">
     <link rel="alternate icon" type="image/png" href="{{ asset('assets/logo/okcek-icon.png') }}">
@@ -57,16 +58,23 @@
 
             const avatarBtn = document.getElementById('mobile-avatar-btn');
             const avatarMenu = document.getElementById('mobile-avatar-menu');
+            const isAvatarMenuOpen = () => avatarBtn?.getAttribute('aria-expanded') === 'true';
+            const setAvatarMenu = (show, { restoreFocus = false } = {}) => {
+                if (!avatarBtn || !avatarMenu) return;
+                avatarBtn.setAttribute('aria-expanded', String(show));
+                avatarMenu.classList.toggle('hidden', !show);
+                if (!show && restoreFocus) {
+                    avatarBtn.focus();
+                }
+            };
+
             if (avatarBtn && avatarMenu) {
                 avatarBtn.addEventListener('click', () => {
-                    const expanded = avatarBtn.getAttribute('aria-expanded') === 'true';
-                    avatarBtn.setAttribute('aria-expanded', String(!expanded));
-                    avatarMenu.classList.toggle('hidden');
+                    setAvatarMenu(!isAvatarMenuOpen());
                 });
                 document.addEventListener('click', (e) => {
-                    if (!avatarBtn.contains(e.target) && !avatarMenu.contains(e.target)) {
-                        avatarBtn.setAttribute('aria-expanded', 'false');
-                        avatarMenu.classList.add('hidden');
+                    if (isAvatarMenuOpen() && !avatarBtn.contains(e.target) && !avatarMenu.contains(e.target)) {
+                        setAvatarMenu(false);
                     }
                 });
             }
@@ -75,14 +83,83 @@
             const tabletClose = document.querySelector('[data-tablet-nav-close]');
             const tabletDrawer = document.getElementById('tablet-nav-drawer');
             const tabletBackdrop = document.getElementById('tablet-nav-backdrop');
-            const toggleTabletNav = (show) => {
-                tabletDrawer?.classList.toggle('hidden', !show);
-                tabletDrawer?.classList.toggle('flex', show);
-                tabletBackdrop?.classList.toggle('hidden', !show);
+            const isTabletNavOpen = () => Boolean(tabletDrawer && !tabletDrawer.classList.contains('hidden'));
+            const getTabletFocusables = () => {
+                if (!tabletDrawer) return [];
+                return Array.from(
+                    tabletDrawer.querySelectorAll(
+                        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                    )
+                );
             };
+            const toggleTabletNav = (show, { restoreFocus = false } = {}) => {
+                if (!tabletDrawer) return;
+                const wasOpen = isTabletNavOpen();
+                if (show === wasOpen) return;
+
+                if (show && isAvatarMenuOpen()) {
+                    setAvatarMenu(false);
+                }
+
+                tabletDrawer.classList.toggle('hidden', !show);
+                tabletDrawer.classList.toggle('flex', show);
+                tabletDrawer.setAttribute('aria-hidden', String(!show));
+                tabletBackdrop?.classList.toggle('hidden', !show);
+                tabletOpen?.setAttribute('aria-expanded', String(show));
+                document.body.classList.toggle('overflow-hidden', show);
+
+                if (show) {
+                    window.__okcekLenis?.stop?.();
+                    window.requestAnimationFrame(() => {
+                        (tabletClose || getTabletFocusables()[0])?.focus();
+                    });
+                } else {
+                    window.__okcekLenis?.start?.();
+                    if (restoreFocus) {
+                        tabletOpen?.focus();
+                    }
+                }
+            };
+
             tabletOpen?.addEventListener('click', () => toggleTabletNav(true));
-            tabletClose?.addEventListener('click', () => toggleTabletNav(false));
-            tabletBackdrop?.addEventListener('click', () => toggleTabletNav(false));
+            tabletClose?.addEventListener('click', () => toggleTabletNav(false, { restoreFocus: true }));
+            tabletBackdrop?.addEventListener('click', () => toggleTabletNav(false, { restoreFocus: true }));
+
+            const desktopMedia = window.matchMedia('(min-width: 1024px)');
+            desktopMedia.addEventListener?.('change', (e) => {
+                if (e.matches && isTabletNavOpen()) {
+                    toggleTabletNav(false);
+                }
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    if (isTabletNavOpen()) {
+                        e.preventDefault();
+                        toggleTabletNav(false, { restoreFocus: true });
+                        return;
+                    }
+                    if (isAvatarMenuOpen()) {
+                        e.preventDefault();
+                        setAvatarMenu(false, { restoreFocus: true });
+                    }
+                    return;
+                }
+
+                if (e.key === 'Tab' && isTabletNavOpen()) {
+                    const focusables = getTabletFocusables();
+                    if (!focusables.length) return;
+                    const first = focusables[0];
+                    const last = focusables[focusables.length - 1];
+                    if (e.shiftKey && document.activeElement === first) {
+                        e.preventDefault();
+                        last.focus();
+                    } else if (!e.shiftKey && document.activeElement === last) {
+                        e.preventDefault();
+                        first.focus();
+                    }
+                }
+            });
         });
     </script>
 

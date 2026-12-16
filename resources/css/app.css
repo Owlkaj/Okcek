@@ -6,6 +6,15 @@
 
 @import "tailwindcss";
 
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+@theme {
+  --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+}
+
 :root {
   --okcek-forest: #0B1405;
   --okcek-moss: #1F3D0D;
