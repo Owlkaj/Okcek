@@ -229,4 +229,37 @@ class AuthAndRbacTest extends TestCase
                 'message' => 'Data yang diminta tidak ditemukan.',
             ]);
     }
+
+    public function test_login_menormalisasi_huruf_besar_kecil_dan_spasi_pada_email(): void
+    {
+        $pemilik = User::factory()->pemilik()->create([
+            'email' => 'pemilik.toko@okcek.test',
+            'password' => Hash::make('rahasia123'),
+        ]);
+
+        $staf = User::factory()->create([
+            'email' => 'staf.gudang@okcek.test',
+            'password' => Hash::make('rahasia123'),
+        ]);
+
+        $this->post('/login', [
+            'email' => '  PEMILIK.TOKO@OKCEK.TEST  ',
+            'password' => 'rahasia123',
+        ])->assertRedirect('/pemilik/dasbor');
+
+        $this->assertAuthenticatedAs($pemilik);
+
+        $this->post('/logout')->assertRedirect('/login');
+        $this->assertGuest();
+
+        $this->postJson('/login', [
+            'email' => "  Staf.Gudang@Okcek.Test \n",
+            'password' => 'rahasia123',
+        ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('data.user.email', 'staf.gudang@okcek.test');
+
+        $this->assertAuthenticatedAs($staf);
+    }
 }

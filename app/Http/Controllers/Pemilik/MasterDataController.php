@@ -13,6 +13,10 @@ use Illuminate\View\View;
 
 class MasterDataController extends Controller
 {
+    private const LIKE_NAMA_CLAUSE = "LOWER(nama) LIKE ? ESCAPE '\\'";
+
+    private const LIKE_KONTAK_CLAUSE = "LOWER(COALESCE(kontak, '')) LIKE ? ESCAPE '\\'";
+
     /**
      * Menampilkan halaman atau payload JSON Master Data Toko (produk, kategori, pemasok).
      */
@@ -24,8 +28,9 @@ class MasterDataController extends Controller
             ? (string) $request->query('tab')
             : 'produk';
 
-        $q = trim((string) $request->query('q', ''));
-        $searchPattern = $q !== '' ? '%'.mb_strtolower($q).'%' : null;
+        $rawQuery = $request->query('q', '');
+        $q = is_string($rawQuery) ? trim($rawQuery) : '';
+        $searchPattern = $q !== '' ? '%'.$this->escapeLikePattern(mb_strtolower($q)).'%' : null;
 
         $counts = [
             'produk' => Produk::query()->count(),
@@ -38,9 +43,9 @@ class MasterDataController extends Controller
             ->withCount(['transaksiStok', 'logTransaksi'])
             ->when($searchPattern !== null, function ($query) use ($searchPattern): void {
                 $query->where(function ($subQuery) use ($searchPattern): void {
-                    $subQuery->whereRaw('LOWER(nama) LIKE ?', [$searchPattern])
-                        ->orWhereHas('kategori', fn ($rel) => $rel->whereRaw('LOWER(nama) LIKE ?', [$searchPattern]))
-                        ->orWhereHas('supplier', fn ($rel) => $rel->whereRaw('LOWER(nama) LIKE ?', [$searchPattern]));
+                    $subQuery->whereRaw(self::LIKE_NAMA_CLAUSE, [$searchPattern])
+                        ->orWhereHas('kategori', fn ($rel) => $rel->whereRaw(self::LIKE_NAMA_CLAUSE, [$searchPattern]))
+                        ->orWhereHas('supplier', fn ($rel) => $rel->whereRaw(self::LIKE_NAMA_CLAUSE, [$searchPattern]));
                 });
             })
             ->orderBy('nama')
@@ -57,7 +62,7 @@ class MasterDataController extends Controller
 
         $kategoriList = Kategori::query()
             ->withCount('produk')
-            ->when($searchPattern !== null, fn ($query) => $query->whereRaw('LOWER(nama) LIKE ?', [$searchPattern]))
+            ->when($searchPattern !== null, fn ($query) => $query->whereRaw(self::LIKE_NAMA_CLAUSE, [$searchPattern]))
             ->orderBy('nama')
             ->get();
 
@@ -65,8 +70,8 @@ class MasterDataController extends Controller
             ->withCount('produk')
             ->when($searchPattern !== null, function ($query) use ($searchPattern): void {
                 $query->where(function ($subQuery) use ($searchPattern): void {
-                    $subQuery->whereRaw('LOWER(nama) LIKE ?', [$searchPattern])
-                        ->orWhereRaw("LOWER(COALESCE(kontak, '')) LIKE ?", [$searchPattern]);
+                    $subQuery->whereRaw(self::LIKE_NAMA_CLAUSE, [$searchPattern])
+                        ->orWhereRaw(self::LIKE_KONTAK_CLAUSE, [$searchPattern]);
                 });
             })
             ->orderBy('nama')
@@ -122,6 +127,18 @@ class MasterDataController extends Controller
             'supplierList' => $supplierList,
             'allKategori' => Kategori::query()->orderBy('nama')->get(['id', 'nama']),
             'allSupplier' => Supplier::query()->orderBy('nama')->get(['id', 'nama']),
+        ]);
+    }
+
+    /**
+     * Mengamankan karakter wildcard LIKE (\, %, _) agar diperlakukan sebagai karakter literal.
+     */
+    private function escapeLikePattern(string $value): string
+    {
+        return strtr($value, [
+            '\\' => '\\\\',
+            '%' => '\\%',
+            '_' => '\\_',
         ]);
     }
 }

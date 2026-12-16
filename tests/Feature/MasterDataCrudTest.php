@@ -298,4 +298,142 @@ class MasterDataCrudTest extends TestCase
 
         $this->assertTrue($pemilik->fresh()->is_active);
     }
+
+    public function test_pembuatan_staf_menormalisasi_email_dan_menolak_duplikat_beda_kapital(): void
+    {
+        $pemilik = User::factory()->pemilik()->create([
+            'email' => 'pemilik@okcek.test',
+        ]);
+
+        $this->actingAs($pemilik)
+            ->post('/pemilik/staf', [
+                'nama' => '  Sinta Dewi  ',
+                'email' => '  Sinta.Dewi@Okcek.Test  ',
+                'password' => 'rahasia123',
+            ])
+            ->assertRedirect('/pemilik/staf')
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('users', [
+            'nama' => 'Sinta Dewi',
+            'email' => 'sinta.dewi@okcek.test',
+            'role' => User::ROLE_STAF,
+        ]);
+        $this->assertDatabaseMissing('users', [
+            'email' => 'Sinta.Dewi@Okcek.Test',
+        ]);
+
+        $this->actingAs($pemilik)
+            ->postJson('/pemilik/staf', [
+                'nama' => 'Sinta Duplikat',
+                'email' => 'SINTA.DEWI@OKCEK.TEST',
+                'password' => 'rahasia123',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('email');
+
+        $this->actingAs($pemilik)
+            ->postJson('/pemilik/staf', [
+                'nama' => 'Pemilik Duplikat',
+                'email' => '  PEMILIK@OKCEK.TEST ',
+                'password' => 'rahasia123',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('email');
+
+        $this->assertDatabaseCount('users', 2);
+    }
+
+    public function test_pencarian_master_data_mengescape_wildcard_like_persen_dan_underscore(): void
+    {
+        $pemilik = User::factory()->pemilik()->create();
+
+        $katBiasa = Kategori::factory()->create(['nama' => 'Alat Tulis']);
+        Kategori::factory()->create(['nama' => 'Diskon 50%']);
+        Kategori::factory()->create(['nama' => 'Kode_Khusus']);
+        Kategori::factory()->create(['nama' => 'Rak\\Besi']);
+
+        $supBiasa = Supplier::factory()->create(['nama' => 'PT Sumber Makmur', 'kontak' => '08120000001']);
+        Supplier::factory()->create(['nama' => 'CV Hemat 10%', 'kontak' => '08120000002']);
+        Supplier::factory()->create(['nama' => 'UD Mitra_Abadi', 'kontak' => '08120000003']);
+        Supplier::factory()->create(['nama' => 'Agen Resmi', 'kontak' => 'wa_khusus']);
+        Supplier::factory()->create(['nama' => 'Toko\\Sentosa', 'kontak' => '08120000004']);
+
+        Produk::factory()->create([
+            'nama' => 'Pulpen Hitam',
+            'kategori_id' => $katBiasa->id,
+            'supplier_id' => $supBiasa->id,
+        ]);
+        Produk::factory()->create([
+            'nama' => 'Lakban 100% Kuat',
+            'kategori_id' => $katBiasa->id,
+            'supplier_id' => $supBiasa->id,
+        ]);
+        Produk::factory()->create([
+            'nama' => 'Kertas_Folio F4',
+            'kategori_id' => $katBiasa->id,
+            'supplier_id' => $supBiasa->id,
+        ]);
+        Produk::factory()->create([
+            'nama' => 'Kabel\\Roll',
+            'kategori_id' => $katBiasa->id,
+            'supplier_id' => $supBiasa->id,
+        ]);
+
+        // Pencarian q=% hanya mengembalikan data yang benar-benar mengandung '%'
+        $this->actingAs($pemilik)
+            ->getJson('/pemilik/master-data?q='.urlencode('%'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data.produkList')
+            ->assertJsonPath('data.produkList.0.nama', 'Lakban 100% Kuat')
+            ->assertJsonCount(1, 'data.kategoriList')
+            ->assertJsonPath('data.kategoriList.0.nama', 'Diskon 50%')
+            ->assertJsonCount(1, 'data.supplierList')
+            ->assertJsonPath('data.supplierList.0.nama', 'CV Hemat 10%');
+
+        $this->actingAs($pemilik)
+            ->get('/pemilik/master-data?tab=produk&q='.urlencode('%'))
+            ->assertOk()
+            ->assertSee('Lakban 100% Kuat')
+            ->assertDontSee('Pulpen Hitam')
+            ->assertDontSee('Kertas_Folio F4');
+
+        // Pencarian q=_ hanya mengembalikan data yang benar-benar mengandung '_'
+        $this->actingAs($pemilik)
+            ->getJson('/pemilik/master-data?q=_')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.produkList')
+            ->assertJsonPath('data.produkList.0.nama', 'Kertas_Folio F4')
+            ->assertJsonCount(1, 'data.kategoriList')
+            ->assertJsonPath('data.kategoriList.0.nama', 'Kode_Khusus')
+            ->assertJsonCount(2, 'data.supplierList')
+            ->assertJsonPath('data.supplierList.0.nama', 'Agen Resmi')
+            ->assertJsonPath('data.supplierList.1.nama', 'UD Mitra_Abadi');
+
+        $this->actingAs($pemilik)
+            ->get('/pemilik/master-data?tab=kategori&q=_')
+            ->assertOk()
+            ->assertSee('Kode_Khusus')
+            ->assertDontSee('Alat Tulis')
+            ->assertDontSee('Diskon 50%');
+
+        $this->actingAs($pemilik)
+            ->get('/pemilik/master-data?tab=pemasok&q=_')
+            ->assertOk()
+            ->assertSee('UD Mitra_Abadi')
+            ->assertSee('Agen Resmi')
+            ->assertDontSee('PT Sumber Makmur')
+            ->assertDontSee('CV Hemat 10%');
+
+        // Pencarian q=\ hanya mengembalikan data yang benar-benar mengandung '\'
+        $this->actingAs($pemilik)
+            ->getJson('/pemilik/master-data?q='.urlencode('\\'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data.produkList')
+            ->assertJsonPath('data.produkList.0.nama', 'Kabel\\Roll')
+            ->assertJsonCount(1, 'data.kategoriList')
+            ->assertJsonPath('data.kategoriList.0.nama', 'Rak\\Besi')
+            ->assertJsonCount(1, 'data.supplierList')
+            ->assertJsonPath('data.supplierList.0.nama', 'Toko\\Sentosa');
+    }
 }

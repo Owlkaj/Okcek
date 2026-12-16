@@ -17,10 +17,21 @@ class StoreStafRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge([
-            'nama' => is_string($this->input('nama')) ? trim($this->input('nama')) : $this->input('nama'),
-            'email' => is_string($this->input('email')) ? trim($this->input('email')) : $this->input('email'),
-        ]);
+        $nama = $this->input('nama');
+        $email = $this->input('email');
+        $normalized = [];
+
+        if (is_string($nama)) {
+            $normalized['nama'] = trim($nama);
+        }
+
+        if (is_string($email)) {
+            $normalized['email'] = mb_strtolower(trim($email));
+        }
+
+        if ($normalized !== []) {
+            $this->merge($normalized);
+        }
     }
 
     /**

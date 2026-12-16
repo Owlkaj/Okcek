@@ -52,7 +52,7 @@ class AuthController extends Controller
     {
         $validated = $request->validated();
         $credentials = [
-            'email' => trim((string) $validated['email']),
+            'email' => mb_strtolower(trim((string) $validated['email'])),
             'password' => (string) $validated['password'],
             'is_active' => true,
         ];
