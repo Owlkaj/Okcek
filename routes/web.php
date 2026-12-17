@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Pemilik\DaftarBelanjaController;
+use App\Http\Controllers\Pemilik\DasborController;
 use App\Http\Controllers\Pemilik\KategoriController;
 use App\Http\Controllers\Pemilik\MasterDataController;
 use App\Http\Controllers\Pemilik\ProdukController;
@@ -31,8 +33,8 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Rute khusus Pemilik Toko (HTTP 403 untuk Staf Gudang)
     Route::prefix('pemilik')->name('pemilik.')->middleware('role:pemilik')->group(function () {
-        Route::view('/dasbor', 'pemilik.dasbor', ['activeMenu' => 'dasbor'])->name('dasbor');
-        Route::view('/daftar-belanja', 'pemilik.daftar-belanja', ['activeMenu' => 'belanja'])->name('daftar-belanja');
+        Route::get('/dasbor', [DasborController::class, 'index'])->name('dasbor');
+        Route::get('/daftar-belanja', [DaftarBelanjaController::class, 'index'])->name('daftar-belanja');
 
         // Master Data Produk, Kategori & Pemasok (FR-02, FR-03)
         Route::get('/master-data', [MasterDataController::class, 'index'])->name('master-data');
