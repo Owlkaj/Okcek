@@ -4,7 +4,13 @@
 
 @section('content')
     @php
-        $activeModal = $errors->any() ? old('_modal') : null;
+        $rawModal = old('_modal');
+        $activeModal = $errors->any() && is_string($rawModal) ? $rawModal : null;
+        $rawEditId = old('_edit_id');
+        $editId = is_scalar($rawEditId) && ! is_bool($rawEditId) && ctype_digit((string) $rawEditId)
+            ? (string) $rawEditId
+            : '';
+
         $isTambahProdukError = $activeModal === 'modal-produk-tambah' || ($errors->any() && $tab === 'produk' && ! $activeModal);
         $isUbahProdukError = $activeModal === 'modal-produk-ubah';
         $isTambahKategoriError = $activeModal === 'modal-kategori-tambah' || ($errors->any() && $tab === 'kategori' && ! $activeModal);
@@ -171,7 +177,7 @@
                                                 data-kategori-id="{{ $produk->kategori_id }}"
                                                 data-supplier-id="{{ $produk->supplier_id }}"
                                                 data-stok-minimum="{{ $produk->stok_minimum }}"
-                                                class="inline-flex min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/35 bg-white px-3 text-xs font-semibold text-[#1F3D0D] transition-colors hover:bg-[#EAFED6]"
+                                                class="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/35 bg-white px-3 text-xs font-semibold text-[#1F3D0D] transition-colors hover:bg-[#EAFED6]"
                                             >
                                                 Ubah
                                             </button>
@@ -184,14 +190,14 @@
                                                 data-delete-title="Hapus Produk"
                                                 data-delete-message="{{ $bisaDihapus ? "Apakah Anda yakin ingin menghapus produk \"{$produk->nama}\"? Tindakan ini tidak dapat dibatalkan." : "Produk \"{$produk->nama}\" sudah tercatat pada histori transaksi sehingga sistem akan menolak penghapusan untuk menjaga riwayat stok." }}"
                                                 data-delete-submit="Ya, Hapus Produk"
-                                                class="inline-flex min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/30 bg-white px-3 text-xs font-semibold text-[#0B1405] transition-colors hover:bg-[#EAFED6]"
+                                                class="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/30 bg-white px-3 text-xs font-semibold text-[#0B1405] transition-colors hover:bg-[#EAFED6]"
                                             >
                                                 Hapus
                                             </button>
 
                                             <a
                                                 href="{{ route('riwayat.index', ['produk_id' => $produk->id]) }}"
-                                                class="inline-flex min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/25 px-3 text-xs font-medium text-[#4A7C0E] transition-colors hover:bg-[#EAFED6] hover:text-[#0B1405]"
+                                                class="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/25 px-3 text-xs font-medium text-[#4A7C0E] transition-colors hover:bg-[#EAFED6] hover:text-[#0B1405]"
                                             >
                                                 Riwayat
                                             </a>
@@ -216,7 +222,7 @@
                                                 @if ($q !== '')
                                                     <a
                                                         href="{{ route('pemilik.master-data', ['tab' => 'produk']) }}"
-                                                        class="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-[#4A7C0E]/35 bg-white px-4 text-xs font-bold text-[#1F3D0D] hover:bg-[#EAFED6]"
+                                                        class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#4A7C0E]/35 bg-white px-4 text-xs font-bold text-[#1F3D0D] hover:bg-[#EAFED6]"
                                                     >
                                                         Tampilkan Semua Produk
                                                     </a>
@@ -225,7 +231,7 @@
                                                         type="button"
                                                         data-motion-press
                                                         data-modal-open="modal-produk-tambah"
-                                                        class="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#8FD728] px-4 text-xs font-bold text-[#0B1405] hover:bg-[#C7F45B]"
+                                                        class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#8FD728] px-4 text-xs font-bold text-[#0B1405] hover:bg-[#C7F45B]"
                                                     >
                                                         + Tambah Produk Pertama
                                                     </button>
@@ -265,7 +271,7 @@
                                 data-modal-focus
                                 placeholder="Contoh: Materai 10.000"
                                 aria-invalid="{{ $isTambahProdukError && $errors->has('nama') ? 'true' : 'false' }}"
-                                class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isTambahProdukError && $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                                class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isTambahProdukError && $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                             >
                             @if ($isTambahProdukError)
                                 @error('nama')
@@ -286,7 +292,7 @@
                                 required
                                 placeholder="lembar, rim, pak, pcs"
                                 aria-invalid="{{ $isTambahProdukError && $errors->has('satuan') ? 'true' : 'false' }}"
-                                class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isTambahProdukError && $errors->has('satuan') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                                class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isTambahProdukError && $errors->has('satuan') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                             >
                             @if ($isTambahProdukError)
                                 @error('satuan')
@@ -308,7 +314,7 @@
                                 value="{{ $isTambahProdukError ? old('stok_minimum', 5) : 5 }}"
                                 required
                                 aria-invalid="{{ $isTambahProdukError && $errors->has('stok_minimum') ? 'true' : 'false' }}"
-                                class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] okcek-tabular {{ $isTambahProdukError && $errors->has('stok_minimum') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                                class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] okcek-tabular {{ $isTambahProdukError && $errors->has('stok_minimum') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                             >
                             @if ($isTambahProdukError)
                                 @error('stok_minimum')
@@ -326,7 +332,7 @@
                                 name="kategori_id"
                                 required
                                 aria-invalid="{{ $isTambahProdukError && $errors->has('kategori_id') ? 'true' : 'false' }}"
-                                class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isTambahProdukError && $errors->has('kategori_id') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                                class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isTambahProdukError && $errors->has('kategori_id') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                             >
                                 <option value="">Pilih kategori</option>
                                 @foreach ($allKategori as $kat)
@@ -351,7 +357,7 @@
                                 name="supplier_id"
                                 required
                                 aria-invalid="{{ $isTambahProdukError && $errors->has('supplier_id') ? 'true' : 'false' }}"
-                                class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isTambahProdukError && $errors->has('supplier_id') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                                class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isTambahProdukError && $errors->has('supplier_id') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                             >
                                 <option value="">Pilih pemasok</option>
                                 @foreach ($allSupplier as $sup)
@@ -379,7 +385,7 @@
                                 step="1"
                                 value="{{ $isTambahProdukError ? old('stok_awal', 0) : 0 }}"
                                 aria-invalid="{{ $isTambahProdukError && $errors->has('stok_awal') ? 'true' : 'false' }}"
-                                class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] okcek-tabular {{ $isTambahProdukError && $errors->has('stok_awal') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                                class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] okcek-tabular {{ $isTambahProdukError && $errors->has('stok_awal') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                             >
                             <p class="text-[11px] text-[#4A7C0E]">
                                 Jika diisi lebih dari 0, sistem otomatis mencatatnya sebagai barang masuk awal di riwayat.
@@ -421,13 +427,13 @@
                 <form
                     id="form-produk-ubah"
                     method="POST"
-                    action="{{ $isUbahProdukError && old('_edit_id') ? url('/pemilik/produk/' . old('_edit_id')) : '#' }}"
+                    action="{{ $isUbahProdukError && $editId !== '' ? url('/pemilik/produk/' . $editId) : '#' }}"
                     class="space-y-4"
                 >
                     @csrf
                     @method('PATCH')
                     <input type="hidden" name="_modal" value="modal-produk-ubah">
-                    <input type="hidden" id="ubah-produk-id" name="_edit_id" value="{{ $isUbahProdukError ? old('_edit_id') : '' }}">
+                    <input type="hidden" id="ubah-produk-id" name="_edit_id" value="{{ $isUbahProdukError ? $editId : '' }}">
 
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div class="sm:col-span-2 space-y-1">
@@ -442,11 +448,11 @@
                                 required
                                 data-modal-focus
                                 aria-invalid="{{ $isUbahProdukError && $errors->has('nama') ? 'true' : 'false' }}"
-                                class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isUbahProdukError && $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                                class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isUbahProdukError && $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                             >
                             @if ($isUbahProdukError)
                                 @error('nama')
-                                    <p class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
+                                    <p data-modal-error class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
                                 @enderror
                             @endif
                         </div>
@@ -462,11 +468,11 @@
                                 value="{{ $isUbahProdukError ? old('satuan') : '' }}"
                                 required
                                 aria-invalid="{{ $isUbahProdukError && $errors->has('satuan') ? 'true' : 'false' }}"
-                                class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isUbahProdukError && $errors->has('satuan') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                                class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isUbahProdukError && $errors->has('satuan') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                             >
                             @if ($isUbahProdukError)
                                 @error('satuan')
-                                    <p class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
+                                    <p data-modal-error class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
                                 @enderror
                             @endif
                         </div>
@@ -484,11 +490,11 @@
                                 value="{{ $isUbahProdukError ? old('stok_minimum') : '' }}"
                                 required
                                 aria-invalid="{{ $isUbahProdukError && $errors->has('stok_minimum') ? 'true' : 'false' }}"
-                                class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] okcek-tabular {{ $isUbahProdukError && $errors->has('stok_minimum') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                                class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] okcek-tabular {{ $isUbahProdukError && $errors->has('stok_minimum') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                             >
                             @if ($isUbahProdukError)
                                 @error('stok_minimum')
-                                    <p class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
+                                    <p data-modal-error class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
                                 @enderror
                             @endif
                         </div>
@@ -502,7 +508,7 @@
                                 name="kategori_id"
                                 required
                                 aria-invalid="{{ $isUbahProdukError && $errors->has('kategori_id') ? 'true' : 'false' }}"
-                                class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isUbahProdukError && $errors->has('kategori_id') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                                class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isUbahProdukError && $errors->has('kategori_id') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                             >
                                 <option value="">Pilih kategori</option>
                                 @foreach ($allKategori as $kat)
@@ -513,7 +519,7 @@
                             </select>
                             @if ($isUbahProdukError)
                                 @error('kategori_id')
-                                    <p class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
+                                    <p data-modal-error class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
                                 @enderror
                             @endif
                         </div>
@@ -527,7 +533,7 @@
                                 name="supplier_id"
                                 required
                                 aria-invalid="{{ $isUbahProdukError && $errors->has('supplier_id') ? 'true' : 'false' }}"
-                                class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isUbahProdukError && $errors->has('supplier_id') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                                class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isUbahProdukError && $errors->has('supplier_id') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                             >
                                 <option value="">Pilih pemasok</option>
                                 @foreach ($allSupplier as $sup)
@@ -538,7 +544,7 @@
                             </select>
                             @if ($isUbahProdukError)
                                 @error('supplier_id')
-                                    <p class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
+                                    <p data-modal-error class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
                                 @enderror
                             @endif
                         </div>
@@ -606,7 +612,7 @@
                                                 data-update-url="{{ route('pemilik.kategori.update', $kategori) }}"
                                                 data-id="{{ $kategori->id }}"
                                                 data-nama="{{ $kategori->nama }}"
-                                                class="inline-flex min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/35 bg-white px-3 text-xs font-semibold text-[#1F3D0D] transition-colors hover:bg-[#EAFED6]"
+                                                class="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/35 bg-white px-3 text-xs font-semibold text-[#1F3D0D] transition-colors hover:bg-[#EAFED6]"
                                             >
                                                 Ubah
                                             </button>
@@ -619,7 +625,7 @@
                                                 data-delete-title="Hapus Kategori"
                                                 data-delete-message="{{ $isLocked ? "Kategori \"{$kategori->nama}\" masih dipakai oleh {$kategori->produk_count} produk. Sistem akan menolak penghapusan sebelum produk terkait dipindahkan." : "Apakah Anda yakin ingin menghapus kategori \"{$kategori->nama}\"?" }}"
                                                 data-delete-submit="Hapus Kategori"
-                                                class="inline-flex min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/30 bg-white px-3 text-xs font-semibold text-[#0B1405] transition-colors hover:bg-[#EAFED6]"
+                                                class="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/30 bg-white px-3 text-xs font-semibold text-[#0B1405] transition-colors hover:bg-[#EAFED6]"
                                             >
                                                 Hapus Kategori
                                             </button>
@@ -630,21 +636,34 @@
                                 <tr>
                                     <td colspan="3" class="px-6 py-12 text-center">
                                         <div class="mx-auto max-w-sm space-y-3">
+                                            <svg class="mx-auto h-10 w-10 text-[#4A7C0E]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                                <path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                                                <path d="M12 12L20 7.5M12 12V21M12 12L4 7.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                                            </svg>
                                             <p class="text-sm font-semibold text-[#0B1405]">
                                                 {{ $q !== '' ? 'Kategori tidak ditemukan untuk pencarian ini.' : 'Belum ada kategori produk.' }}
                                             </p>
                                             <p class="text-xs text-[#4A7C0E]">
-                                                Tambahkan kategori untuk mengelompokkan barang toko agar mudah disaring.
+                                                {{ $q !== '' ? 'Periksa kata kunci lain atau tampilkan semua kategori kembali.' : 'Tambahkan kategori untuk mengelompokkan barang toko agar mudah disaring.' }}
                                             </p>
                                             <div class="pt-1">
-                                                <button
-                                                    type="button"
-                                                    data-motion-press
-                                                    data-modal-open="modal-kategori-tambah"
-                                                    class="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#8FD728] px-4 text-xs font-bold text-[#0B1405] hover:bg-[#C7F45B]"
-                                                >
-                                                    + Tambah Kategori
-                                                </button>
+                                                @if ($q !== '')
+                                                    <a
+                                                        href="{{ route('pemilik.master-data', ['tab' => 'kategori']) }}"
+                                                        class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#4A7C0E]/35 bg-white px-4 text-xs font-bold text-[#1F3D0D] hover:bg-[#EAFED6]"
+                                                    >
+                                                        Tampilkan Semua Kategori
+                                                    </a>
+                                                @else
+                                                    <button
+                                                        type="button"
+                                                        data-motion-press
+                                                        data-modal-open="modal-kategori-tambah"
+                                                        class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#8FD728] px-4 text-xs font-bold text-[#0B1405] hover:bg-[#C7F45B]"
+                                                    >
+                                                        + Tambah Kategori
+                                                    </button>
+                                                @endif
                                             </div>
                                         </div>
                                     </td>
@@ -680,7 +699,7 @@
                             data-modal-focus
                             placeholder="Contoh: Kemasan"
                             aria-invalid="{{ $isTambahKategoriError && $errors->has('nama') ? 'true' : 'false' }}"
-                            class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isTambahKategoriError && $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                            class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isTambahKategoriError && $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                         >
                         @if ($isTambahKategoriError)
                             @error('nama')
@@ -719,13 +738,13 @@
                 <form
                     id="form-kategori-ubah"
                     method="POST"
-                    action="{{ $isUbahKategoriError && old('_edit_id') ? url('/pemilik/kategori/' . old('_edit_id')) : '#' }}"
+                    action="{{ $isUbahKategoriError && $editId !== '' ? url('/pemilik/kategori/' . $editId) : '#' }}"
                     class="space-y-4"
                 >
                     @csrf
                     @method('PATCH')
                     <input type="hidden" name="_modal" value="modal-kategori-ubah">
-                    <input type="hidden" id="ubah-kategori-id" name="_edit_id" value="{{ $isUbahKategoriError ? old('_edit_id') : '' }}">
+                    <input type="hidden" id="ubah-kategori-id" name="_edit_id" value="{{ $isUbahKategoriError ? $editId : '' }}">
 
                     <div class="space-y-1">
                         <label for="ubah-kategori-nama" class="block text-xs font-semibold text-[#1F3D0D]">
@@ -739,11 +758,11 @@
                             required
                             data-modal-focus
                             aria-invalid="{{ $isUbahKategoriError && $errors->has('nama') ? 'true' : 'false' }}"
-                            class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isUbahKategoriError && $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                            class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isUbahKategoriError && $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                         >
                         @if ($isUbahKategoriError)
                             @error('nama')
-                                <p class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
+                                <p data-modal-error class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
                             @enderror
                         @endif
                     </div>
@@ -815,7 +834,7 @@
                                                 data-id="{{ $supplier->id }}"
                                                 data-nama="{{ $supplier->nama }}"
                                                 data-kontak="{{ $supplier->kontak ?? '' }}"
-                                                class="inline-flex min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/35 bg-white px-3 text-xs font-semibold text-[#1F3D0D] transition-colors hover:bg-[#EAFED6]"
+                                                class="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/35 bg-white px-3 text-xs font-semibold text-[#1F3D0D] transition-colors hover:bg-[#EAFED6]"
                                             >
                                                 Ubah
                                             </button>
@@ -828,7 +847,7 @@
                                                 data-delete-title="Hapus Pemasok"
                                                 data-delete-message="{{ $isLocked ? "Pemasok \"{$supplier->nama}\" masih dipakai oleh {$supplier->produk_count} produk. Sistem akan menolak penghapusan sebelum produk terkait dipindahkan." : "Apakah Anda yakin ingin menghapus pemasok \"{$supplier->nama}\"?" }}"
                                                 data-delete-submit="Hapus Pemasok"
-                                                class="inline-flex min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/30 bg-white px-3 text-xs font-semibold text-[#0B1405] transition-colors hover:bg-[#EAFED6]"
+                                                class="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/30 bg-white px-3 text-xs font-semibold text-[#0B1405] transition-colors hover:bg-[#EAFED6]"
                                             >
                                                 Hapus Pemasok
                                             </button>
@@ -839,21 +858,34 @@
                                 <tr>
                                     <td colspan="4" class="px-6 py-12 text-center">
                                         <div class="mx-auto max-w-sm space-y-3">
+                                            <svg class="mx-auto h-10 w-10 text-[#4A7C0E]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                                <path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                                                <path d="M12 12L20 7.5M12 12V21M12 12L4 7.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                                            </svg>
                                             <p class="text-sm font-semibold text-[#0B1405]">
                                                 {{ $q !== '' ? 'Pemasok tidak ditemukan untuk pencarian ini.' : 'Belum ada data pemasok.' }}
                                             </p>
                                             <p class="text-xs text-[#4A7C0E]">
-                                                Tambahkan data agen atau toko pemasok agar daftar belanja dapat dikelompokkan otomatis.
+                                                {{ $q !== '' ? 'Periksa kata kunci lain atau tampilkan semua pemasok kembali.' : 'Tambahkan data agen atau toko pemasok agar daftar belanja dapat dikelompokkan otomatis.' }}
                                             </p>
                                             <div class="pt-1">
-                                                <button
-                                                    type="button"
-                                                    data-motion-press
-                                                    data-modal-open="modal-supplier-tambah"
-                                                    class="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#8FD728] px-4 text-xs font-bold text-[#0B1405] hover:bg-[#C7F45B]"
-                                                >
-                                                    + Tambah Pemasok
-                                                </button>
+                                                @if ($q !== '')
+                                                    <a
+                                                        href="{{ route('pemilik.master-data', ['tab' => 'pemasok']) }}"
+                                                        class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#4A7C0E]/35 bg-white px-4 text-xs font-bold text-[#1F3D0D] hover:bg-[#EAFED6]"
+                                                    >
+                                                        Tampilkan Semua Pemasok
+                                                    </a>
+                                                @else
+                                                    <button
+                                                        type="button"
+                                                        data-motion-press
+                                                        data-modal-open="modal-supplier-tambah"
+                                                        class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#8FD728] px-4 text-xs font-bold text-[#0B1405] hover:bg-[#C7F45B]"
+                                                    >
+                                                        + Tambah Pemasok
+                                                    </button>
+                                                @endif
                                             </div>
                                         </div>
                                     </td>
@@ -889,7 +921,7 @@
                             data-modal-focus
                             placeholder="Contoh: CV Sumber Kertas"
                             aria-invalid="{{ $isTambahSupplierError && $errors->has('nama') ? 'true' : 'false' }}"
-                            class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isTambahSupplierError && $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                            class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isTambahSupplierError && $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                         >
                         @if ($isTambahSupplierError)
                             @error('nama')
@@ -909,7 +941,7 @@
                             value="{{ $isTambahSupplierError ? old('kontak') : '' }}"
                             placeholder="No. telepon / WhatsApp / alamat singkat"
                             aria-invalid="{{ $isTambahSupplierError && $errors->has('kontak') ? 'true' : 'false' }}"
-                            class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isTambahSupplierError && $errors->has('kontak') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                            class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isTambahSupplierError && $errors->has('kontak') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                         >
                         @if ($isTambahSupplierError)
                             @error('kontak')
@@ -948,13 +980,13 @@
                 <form
                     id="form-supplier-ubah"
                     method="POST"
-                    action="{{ $isUbahSupplierError && old('_edit_id') ? url('/pemilik/supplier/' . old('_edit_id')) : '#' }}"
+                    action="{{ $isUbahSupplierError && $editId !== '' ? url('/pemilik/supplier/' . $editId) : '#' }}"
                     class="space-y-4"
                 >
                     @csrf
                     @method('PATCH')
                     <input type="hidden" name="_modal" value="modal-supplier-ubah">
-                    <input type="hidden" id="ubah-supplier-id" name="_edit_id" value="{{ $isUbahSupplierError ? old('_edit_id') : '' }}">
+                    <input type="hidden" id="ubah-supplier-id" name="_edit_id" value="{{ $isUbahSupplierError ? $editId : '' }}">
 
                     <div class="space-y-1">
                         <label for="ubah-supplier-nama" class="block text-xs font-semibold text-[#1F3D0D]">
@@ -968,11 +1000,11 @@
                             required
                             data-modal-focus
                             aria-invalid="{{ $isUbahSupplierError && $errors->has('nama') ? 'true' : 'false' }}"
-                            class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isUbahSupplierError && $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                            class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isUbahSupplierError && $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                         >
                         @if ($isUbahSupplierError)
                             @error('nama')
-                                <p class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
+                                <p data-modal-error class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
                             @enderror
                         @endif
                     </div>
@@ -987,11 +1019,11 @@
                             type="text"
                             value="{{ $isUbahSupplierError ? old('kontak') : '' }}"
                             aria-invalid="{{ $isUbahSupplierError && $errors->has('kontak') ? 'true' : 'false' }}"
-                            class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isUbahSupplierError && $errors->has('kontak') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                            class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] {{ $isUbahSupplierError && $errors->has('kontak') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                         >
                         @if ($isUbahSupplierError)
                             @error('kontak')
-                                <p class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
+                                <p data-modal-error class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
                             @enderror
                         @endif
                     </div>
@@ -1063,11 +1095,24 @@
 @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', () => {
+            const clearModalErrors = (form) => {
+                form.querySelectorAll('[aria-invalid="true"]').forEach((field) => {
+                    field.setAttribute('aria-invalid', 'false');
+                    field.classList.remove('border-[1.5px]', 'border-[#0B1405]');
+                    field.classList.add('border-[#4A7C0E]/35');
+                });
+
+                form.querySelectorAll('[data-modal-error]').forEach((errorEl) => {
+                    errorEl.classList.add('hidden');
+                });
+            };
+
             // Handler Modal Ubah Produk
             const formProdukUbah = document.getElementById('form-produk-ubah');
             document.querySelectorAll('[data-edit-produk]').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     if (!formProdukUbah) return;
+                    clearModalErrors(formProdukUbah);
                     formProdukUbah.setAttribute('action', btn.dataset.updateUrl || '#');
                     document.getElementById('ubah-produk-id').value = btn.dataset.id || '';
                     document.getElementById('ubah-produk-nama').value = btn.dataset.nama || '';
@@ -1084,6 +1129,7 @@
             document.querySelectorAll('[data-edit-kategori]').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     if (!formKategoriUbah) return;
+                    clearModalErrors(formKategoriUbah);
                     formKategoriUbah.setAttribute('action', btn.dataset.updateUrl || '#');
                     document.getElementById('ubah-kategori-id').value = btn.dataset.id || '';
                     document.getElementById('ubah-kategori-nama').value = btn.dataset.nama || '';
@@ -1096,6 +1142,7 @@
             document.querySelectorAll('[data-edit-supplier]').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     if (!formSupplierUbah) return;
+                    clearModalErrors(formSupplierUbah);
                     formSupplierUbah.setAttribute('action', btn.dataset.updateUrl || '#');
                     document.getElementById('ubah-supplier-id').value = btn.dataset.id || '';
                     document.getElementById('ubah-supplier-nama').value = btn.dataset.nama || '';

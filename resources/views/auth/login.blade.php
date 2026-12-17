@@ -139,7 +139,7 @@
                                 data-toggle-password
                                 aria-pressed="false"
                                 aria-controls="password"
-                                class="min-h-[32px] rounded-lg px-2 text-xs font-semibold text-[#1F3D0D] hover:bg-[#EAFED6]"
+                                class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2.5 text-xs font-semibold text-[#1F3D0D] hover:bg-[#EAFED6]"
                             >
                                 Tampilkan
                             </button>
@@ -160,7 +160,7 @@
                         @enderror
                     </div>
 
-                    <label class="flex min-h-[36px] items-center gap-2.5 text-xs font-medium text-[#1F3D0D] select-none cursor-pointer">
+                    <label class="flex min-h-[44px] items-center gap-2.5 text-xs font-medium text-[#1F3D0D] select-none cursor-pointer">
                         <input
                             type="checkbox"
                             name="remember"
@@ -208,9 +208,20 @@
             const submitBtn = document.querySelector('[data-login-submit]');
             const submitLabel = document.querySelector('[data-login-submit-label]');
             if (loginForm && submitBtn && submitLabel) {
+                const resetSubmitButton = () => {
+                    submitBtn.disabled = false;
+                    submitLabel.textContent = 'Masuk ke Aplikasi';
+                };
+
                 loginForm.addEventListener('submit', () => {
                     submitBtn.disabled = true;
                     submitLabel.textContent = 'Memeriksa akun...';
+                });
+
+                window.addEventListener('pageshow', (event) => {
+                    if (event.persisted || submitBtn.disabled) {
+                        resetSubmitButton();
+                    }
                 });
             }
         });

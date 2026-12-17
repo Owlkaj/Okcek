@@ -168,10 +168,19 @@
 
                     if (event.key === 'Tab') {
                         const focusables = getFocusableElements(activeModal);
-                        if (!focusables.length) return;
+                        if (!focusables.length) {
+                            event.preventDefault();
+                            return;
+                        }
 
                         const first = focusables[0];
                         const last = focusables[focusables.length - 1];
+
+                        if (!activeModal.contains(document.activeElement)) {
+                            event.preventDefault();
+                            (event.shiftKey ? last : first).focus();
+                            return;
+                        }
 
                         if (event.shiftKey && document.activeElement === first) {
                             event.preventDefault();

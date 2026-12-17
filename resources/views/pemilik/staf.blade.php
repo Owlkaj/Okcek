@@ -99,7 +99,7 @@
                                         data-toggle-title="{{ $staf->is_active ? 'Nonaktifkan Akun Staf' : 'Aktifkan Kembali Akun Staf' }}"
                                         data-toggle-message="{{ $staf->is_active ? "Nonaktifkan akun \"{$staf->nama}\"? Sesi aktif staf ini akan langsung dihentikan dan akses masuk ditutup, tetapi nama pencatat di riwayat transaksi tetap terjaga." : "Aktifkan kembali akun \"{$staf->nama}\" agar dapat masuk dan mencatat transaksi stok?" }}"
                                         data-toggle-submit="{{ $staf->is_active ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan Kembali' }}"
-                                        class="inline-flex min-h-[38px] items-center rounded-xl border border-[#4A7C0E]/35 bg-white px-3.5 text-xs font-bold text-[#0B1405] transition-colors hover:bg-[#EAFED6]"
+                                        class="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-xl border border-[#4A7C0E]/35 bg-white px-3.5 text-xs font-bold text-[#0B1405] transition-colors hover:bg-[#EAFED6]"
                                     >
                                         {{ $staf->is_active ? 'Nonaktifkan' : 'Aktifkan Kembali' }}
                                     </button>
@@ -124,7 +124,7 @@
                                                 type="button"
                                                 data-motion-press
                                                 data-modal-open="modal-staf-tambah"
-                                                class="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#8FD728] px-4 text-xs font-bold text-[#0B1405] hover:bg-[#C7F45B]"
+                                                class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#8FD728] px-4 text-xs font-bold text-[#0B1405] hover:bg-[#C7F45B]"
                                             >
                                                 + Buat Akun Staf Pertama
                                             </button>
@@ -171,7 +171,7 @@
                     data-modal-focus
                     placeholder="Contoh: Raka Pratama"
                     aria-invalid="{{ $errors->has('nama') ? 'true' : 'false' }}"
-                    class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                    class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                 >
                 @error('nama')
                     <p class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
@@ -190,7 +190,7 @@
                     required
                     placeholder="staf@toko.id"
                     aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}"
-                    class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $errors->has('email') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                    class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $errors->has('email') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                 >
                 @error('email')
                     <p class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
@@ -207,7 +207,7 @@
                         data-toggle-staf-password
                         aria-pressed="false"
                         aria-controls="staf-password"
-                        class="min-h-[32px] rounded-lg px-2 text-xs font-semibold text-[#1F3D0D] hover:bg-[#EAFED6]"
+                        class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2.5 text-xs font-semibold text-[#1F3D0D] hover:bg-[#EAFED6]"
                     >
                         Tampilkan
                     </button>
@@ -220,7 +220,7 @@
                     minlength="8"
                     placeholder="Minimal 8 karakter"
                     aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}"
-                    class="w-full min-h-[42px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $errors->has('password') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                    class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $errors->has('password') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                 >
                 @error('password')
                     <p class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
