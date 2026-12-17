@@ -6,6 +6,7 @@ use App\Http\Controllers\Pemilik\MasterDataController;
 use App\Http\Controllers\Pemilik\ProdukController;
 use App\Http\Controllers\Pemilik\StafController;
 use App\Http\Controllers\Pemilik\SupplierController;
+use App\Http\Controllers\StokController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [AuthController::class, 'home'])->name('home');
@@ -20,7 +21,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Rute operasional bersama Pemilik Toko & Staf Gudang (placeholder Hari 2 -> penuh Hari 3)
     Route::middleware('role:pemilik,staf')->group(function () {
-        Route::view('/stok', 'stok.index', ['activeMenu' => 'stok'])->name('stok.index');
+        Route::get('/stok', [StokController::class, 'index'])->name('stok.index');
         Route::view('/riwayat', 'riwayat.index', ['activeMenu' => 'riwayat'])->name('riwayat.index');
     });
 
