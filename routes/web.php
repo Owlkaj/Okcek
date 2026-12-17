@@ -6,7 +6,10 @@ use App\Http\Controllers\Pemilik\MasterDataController;
 use App\Http\Controllers\Pemilik\ProdukController;
 use App\Http\Controllers\Pemilik\StafController;
 use App\Http\Controllers\Pemilik\SupplierController;
+use App\Http\Controllers\Pemilik\TransaksiController;
+use App\Http\Controllers\RiwayatController;
 use App\Http\Controllers\StokController;
+use App\Http\Controllers\TransaksiStokController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [AuthController::class, 'home'])->name('home');
@@ -19,10 +22,11 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    // Rute operasional bersama Pemilik Toko & Staf Gudang (placeholder Hari 2 -> penuh Hari 3)
+    // Rute operasional bersama Pemilik Toko & Staf Gudang (FR-04, FR-05, FR-06)
     Route::middleware('role:pemilik,staf')->group(function () {
         Route::get('/stok', [StokController::class, 'index'])->name('stok.index');
-        Route::view('/riwayat', 'riwayat.index', ['activeMenu' => 'riwayat'])->name('riwayat.index');
+        Route::post('/transaksi-stok', [TransaksiStokController::class, 'store'])->name('transaksi-stok.store');
+        Route::get('/riwayat', [RiwayatController::class, 'index'])->name('riwayat.index');
     });
 
     // Rute khusus Pemilik Toko (HTTP 403 untuk Staf Gudang)
@@ -43,6 +47,14 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/supplier', [SupplierController::class, 'store'])->name('supplier.store');
         Route::patch('/supplier/{supplier}', [SupplierController::class, 'update'])->name('supplier.update');
         Route::delete('/supplier/{supplier}', [SupplierController::class, 'destroy'])->name('supplier.destroy');
+
+        // Koreksi & Hapus Transaksi Stok Lama + Audit Log (FR-11)
+        Route::patch('/transaksi/{transaksi}', [TransaksiController::class, 'update'])
+            ->whereNumber('transaksi')
+            ->name('transaksi.update');
+        Route::delete('/transaksi/{transaksi}', [TransaksiController::class, 'destroy'])
+            ->whereNumber('transaksi')
+            ->name('transaksi.destroy');
 
         // Kelola Akun Staf Gudang (FR-10)
         Route::get('/staf', [StafController::class, 'index'])->name('staf.index');
