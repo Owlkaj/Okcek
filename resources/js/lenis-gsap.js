@@ -144,6 +144,9 @@ export function initGsapAnimations() {
         },
       });
     });
+
+    // 5. Transisi kartu pemasok daftar belanja (03)
+    replayShoppingListTransition();
   });
 
   return mmInstance;
@@ -160,12 +163,12 @@ export function initQuickEntryDrawer() {
   const getFocusableElements = () =>
     Array.from(
       drawer.querySelectorAll(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
       )
-    );
+    ).filter((el) => el.offsetParent !== null || el === document.activeElement);
 
   const focusAmountInput = () => {
-    if (!qtyInput) return;
+    if (!qtyInput || qtyInput.offsetParent === null) return;
     qtyInput.focus({ preventScroll: true });
     qtyInput.select?.();
   };
@@ -177,7 +180,9 @@ export function initQuickEntryDrawer() {
 
     backdrop.classList.remove('hidden');
     drawer.classList.remove('hidden');
+    drawer.classList.add('flex');
     drawer.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('overflow-hidden');
 
     const isMobile = window.matchMedia('(max-width: 639px)').matches;
 
@@ -207,7 +212,9 @@ export function initQuickEntryDrawer() {
     const finishClose = () => {
       backdrop.classList.add('hidden');
       drawer.classList.add('hidden');
+      drawer.classList.remove('flex');
       drawer.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('overflow-hidden');
       gsap.set(drawer, { clearProps: 'transform' });
       resumeSmoothScroll();
       lastTriggerEl?.focus?.();
@@ -237,6 +244,7 @@ export function initQuickEntryDrawer() {
     if (drawer.getAttribute('aria-hidden') !== 'false') return;
 
     if (e.key === 'Escape') {
+      e.preventDefault();
       close();
       return;
     }
@@ -247,6 +255,12 @@ export function initQuickEntryDrawer() {
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
 
+      if (!drawer.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
+
       if (e.shiftKey && document.activeElement === first) {
         e.preventDefault();
         last.focus();
@@ -256,6 +270,12 @@ export function initQuickEntryDrawer() {
       }
     }
   });
+
+  if (drawer.dataset.autoOpen === 'true') {
+    window.requestAnimationFrame(() => {
+      open();
+    });
+  }
 
   return { open, close };
 }

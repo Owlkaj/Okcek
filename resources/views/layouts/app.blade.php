@@ -27,7 +27,7 @@
         <x-navigation
             :role="$navRole ?? null"
             :active-menu="$activeMenu ?? ''"
-            :shopping-count="$shoppingCount ?? 5"
+            :shopping-count="$shoppingCount ?? null"
         />
 
         {{-- Area Konten Utama (Soft Matte Sage-Mist) --}}

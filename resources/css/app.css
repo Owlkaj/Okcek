@@ -107,10 +107,39 @@
 }
 
 @media print {
+  @page {
+    margin: 12mm;
+  }
+
   .okcek-no-print {
     display: none !important;
   }
+
+  .okcek-print-only {
+    display: block !important;
+  }
+
+  html,
+  body,
   .okcek-surface-light {
     background: #FFFFFF !important;
+    background-image: none !important;
+    color: #0B1405 !important;
+  }
+
+  main#main-content {
+    padding: 0 !important;
+  }
+
+  .okcek-card {
+    background-color: #FFFFFF !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    border-color: rgba(11, 20, 5, 0.25) !important;
+  }
+
+  .okcek-print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

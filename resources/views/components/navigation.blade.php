@@ -2,7 +2,7 @@
     'role' => null,       // 'pemilik' | 'staf' (otomatis baca auth() jika null)
     'userName' => null,
     'shopName' => 'Toko Sinar Berkah',
-    'shoppingCount' => 5,
+    'shoppingCount' => null,
     'activeMenu' => '',   // 'dasbor' | 'belanja' | 'master' | 'riwayat' | 'staf' | 'stok'
 ])
 
@@ -92,8 +92,11 @@
         {{-- Tombol Pintas Pemilik / Kotak Info Akses Staf --}}
         @if ($isOwner)
             <a
-                href="{{ url('/stok') }}"
+                href="{{ route('stok.index', ['catat' => 1]) }}"
                 data-motion-press
+                data-catat-cepat-trigger
+                data-catat-mode="global"
+                data-catat-tipe="masuk"
                 class="flex w-full min-h-[44px] items-center justify-center rounded-xl bg-[#8FD728] px-4 py-2.5 text-[13px] font-bold text-[#0B1405] transition-colors hover:bg-[#C7F45B]"
             >
                 + Catat Stok Cepat
@@ -191,9 +194,9 @@
             @if ($isOwner)
                 <a
                     href="{{ url('/pemilik/staf') }}"
-                    class="mt-1 flex min-h-[44px] items-center rounded-lg px-3 text-xs font-semibold text-[#EAFED6] hover:bg-[#1F3D0D]"
+                    class="mt-1 flex min-h-[44px] min-w-[44px] items-center rounded-lg px-3 text-xs font-semibold text-[#EAFED6] hover:bg-[#1F3D0D]"
                 >
-                    Akun Staf Gudang
+                    Akun Staf
                 </a>
             @endif
 
@@ -202,7 +205,7 @@
                 <button
                     type="submit"
                     @if ($logoutAction === '#') onclick="event.preventDefault()" @endif
-                    class="flex w-full min-h-[44px] items-center rounded-lg px-3 text-left text-xs font-semibold text-[#C7F45B] hover:bg-[#1F3D0D]"
+                    class="flex w-full min-h-[44px] min-w-[44px] items-center rounded-lg px-3 text-left text-xs font-semibold text-[#C7F45B] hover:bg-[#1F3D0D]"
                 >
                     Keluar
                 </button>
@@ -254,6 +257,19 @@
                 </a>
             @endforeach
         </nav>
+
+        @if ($isOwner)
+            <a
+                href="{{ route('stok.index', ['catat' => 1]) }}"
+                data-motion-press
+                data-catat-cepat-trigger
+                data-catat-mode="global"
+                data-catat-tipe="masuk"
+                class="flex w-full min-h-[44px] items-center justify-center rounded-xl bg-[#8FD728] px-4 py-2.5 text-sm font-bold text-[#0B1405] transition-colors hover:bg-[#C7F45B]"
+            >
+                + Catat Stok Cepat
+            </a>
+        @endif
     </div>
 </aside>
 

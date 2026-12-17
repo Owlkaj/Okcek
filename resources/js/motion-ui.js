@@ -114,8 +114,9 @@ export function highlightSavedRow(rowEl) {
 }
 
 function highlightSavedRowFromDataset() {
-  const savedRow = document.querySelector('[data-saved-row="true"]');
-  if (savedRow) highlightSavedRow(savedRow);
+  document.querySelectorAll('[data-saved-row="true"]').forEach((savedRow) => {
+    highlightSavedRow(savedRow);
+  });
 }
 
 function animateAlertsOnMount() {

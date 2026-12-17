@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Daftar Produk dan Stok')
+@section('title', 'Daftar Produk dan Catat Cepat')
 
 @section('content')
     @php
@@ -14,28 +14,45 @@
         $resolvedKategoriId = isset($kategoriId) && $kategoriId !== null ? (int) $kategoriId : null;
         $hasServerFilter = $resolvedQ !== '' || $resolvedKategoriId !== null;
         $totalDiBawahMin = $resolvedProdukList->filter(fn ($item) => $item->isDiBawahMinimum())->count();
+
+        $rawSavedProductId = session('saved_product_id');
+        $savedProductId = is_scalar($rawSavedProductId) && ! is_bool($rawSavedProductId) && ctype_digit((string) $rawSavedProductId)
+            ? (int) $rawSavedProductId
+            : null;
+
+        $shouldAutoOpenCatat = request()->query('catat') === '1';
+
+        $drawerProdukOptions = $resolvedProdukList->map(fn ($produk): array => [
+            'id' => (int) $produk->id,
+            'nama' => (string) $produk->nama,
+            'satuan' => (string) $produk->satuan,
+            'stok_saat_ini' => (int) $produk->stok_saat_ini,
+            'kategori_nama' => $produk->relationLoaded('kategori') && $produk->kategori ? (string) $produk->kategori->nama : '',
+        ])->values()->all();
     @endphp
 
     <div class="space-y-6">
         {{-- Header & Aksi Kontekstual Peran --}}
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div class="space-y-1">
-                <h1 class="text-2xl font-bold text-[#0B1405]">Daftar Produk Toko</h1>
+                <h1 class="text-2xl font-bold text-[#0B1405]">
+                    {{ $isOwner ? 'Daftar Produk & Catat Cepat' : 'Beranda Staf & Catat Cepat' }}
+                </h1>
                 <p class="text-sm text-[#1F3D0D]">
-                    @if ($isOwner)
-                        Pantau saldo terkini seluruh barang toko sebelum mencatat stok atau mengelola data produk.
-                    @else
-                        Pantau daftar produk, kategori, dan saldo stok terkini di gudang secara langsung.
-                    @endif
+                    Pilih + Masuk atau - Keluar langsung di baris produk (selesai dalam maksimal 3 langkah).
                 </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2.5">
+            <div class="flex flex-wrap items-center gap-3">
+                <span class="hidden sm:inline text-xs font-semibold text-[#1F3D0D]">
+                    Alur cepat maks. 3 langkah
+                </span>
+
                 @if ($isOwner)
                     <a
                         href="{{ route('pemilik.master-data') }}"
                         data-motion-press
-                        class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#8FD728] px-4 py-2.5 text-[13px] font-bold text-[#0B1405] transition-colors hover:bg-[#C7F45B]"
+                        class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#1F3D0D]/30 bg-white px-4 py-2.5 text-[13px] font-bold text-[#0B1405] transition-colors hover:bg-[#EAFED6]"
                     >
                         Kelola Master Data
                     </a>
@@ -71,8 +88,8 @@
                     type="search"
                     value="{{ $resolvedQ }}"
                     data-stok-search
-                    placeholder="Cari nama produk atau pemasok..."
-                    class="w-full min-h-[44px] rounded-xl border border-[#4A7C0E]/35 bg-white pl-4 pr-10 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/70"
+                    placeholder="Cari cepat nama barang... (misal: Materai, Kertas)"
+                    class="w-full min-h-[44px] rounded-xl border border-[#4A7C0E]/35 bg-white pl-4 pr-4 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/70"
                 >
             </div>
         </div>
@@ -151,20 +168,21 @@
             <div data-stok-desktop-wrap class="{{ $resolvedProdukList->isEmpty() ? 'hidden' : '' }}">
                 <section data-gsap="reveal" class="hidden sm:block okcek-card rounded-2xl overflow-hidden">
                     <div class="overflow-x-auto" data-lenis-prevent>
-                        <table class="w-full min-w-[660px] text-left text-sm">
-                            <thead class="border-b border-[#4A7C0E]/20 bg-[#EAFED6]/65 text-[11px] font-bold uppercase tracking-wider text-[#1F3D0D]">
-                                <tr>
-                                    <th scope="col" class="px-4 py-3.5">Produk &amp; Kategori</th>
-                                    <th scope="col" class="px-4 py-3.5">Pemasok</th>
-                                    <th scope="col" class="px-4 py-3.5">Stok Kini / Min</th>
-                                    <th scope="col" class="px-4 py-3.5">Status</th>
-                                    <th scope="col" class="px-4 py-3.5 text-right">Riwayat</th>
-                                </tr>
-                            </thead>
+                        <table class="w-full min-w-[680px] text-left text-sm">
+                            @if ($resolvedProdukList->isNotEmpty())
+                                <thead class="border-b border-[#4A7C0E]/20 bg-[#EAFED6]/65 text-[11px] font-bold uppercase tracking-wider text-[#1F3D0D]">
+                                    <tr>
+                                        <th scope="col" class="px-4 py-3.5">Produk &amp; Kategori</th>
+                                        <th scope="col" class="px-4 py-3.5">Stok Kini</th>
+                                        <th scope="col" class="px-4 py-3.5 text-right">Catat Cepat (Langkah 1)</th>
+                                    </tr>
+                                </thead>
+                            @endif
                             <tbody class="divide-y divide-[#4A7C0E]/15">
                                 @foreach ($resolvedProdukList as $produk)
                                     @php
                                         $isLow = $produk->isDiBawahMinimum();
+                                        $isSaved = $savedProductId !== null && $savedProductId === (int) $produk->id;
                                         $searchHaystack = mb_strtolower(
                                             trim($produk->nama . ' ' . ($produk->kategori?->nama ?? '') . ' ' . ($produk->supplier?->nama ?? ''))
                                         );
@@ -172,41 +190,65 @@
                                     <tr
                                         data-motion-row
                                         data-stok-item
+                                        data-produk-id="{{ $produk->id }}"
                                         data-kategori-id="{{ $produk->kategori_id }}"
                                         data-search="{{ $searchHaystack }}"
+                                        @if ($isSaved) data-saved-row="true" @endif
                                         class="transition-colors hover:bg-[#EAFED6]/35"
                                     >
                                         <td class="px-4 py-3.5">
                                             <p class="font-semibold text-[#0B1405]">{{ $produk->nama }}</p>
-                                            <p class="text-xs text-[#4A7C0E]">{{ $produk->kategori?->nama ?? 'Tanpa kategori' }}</p>
-                                        </td>
-                                        <td class="px-4 py-3.5 text-[#1F3D0D]">
-                                            {{ $produk->supplier?->nama ?? '-' }}
+                                            <p class="text-xs text-[#4A7C0E]">
+                                                {{ $produk->kategori?->nama ?? 'Tanpa kategori' }} · {{ $produk->supplier?->nama ?? '-' }}
+                                            </p>
                                         </td>
                                         <td class="px-4 py-3.5 okcek-tabular">
-                                            <span class="font-bold text-[#0B1405]">
-                                                {{ $produk->stok_saat_ini }} {{ $produk->satuan }}
-                                            </span>
-                                            <span class="block text-xs text-[#4A7C0E]">
-                                                Min. {{ $produk->stok_minimum }} {{ $produk->satuan }}
-                                            </span>
-                                        </td>
-                                        <td class="px-4 py-3.5 text-xs font-semibold {{ $isLow ? 'text-[#0B1405]' : 'text-[#1F3D0D]' }}">
-                                            <span class="inline-flex items-center gap-1.5">
+                                            <div class="flex items-center gap-2">
                                                 <span
-                                                    class="h-1.5 w-1.5 rounded-full {{ $isLow ? 'bg-[#8FD728]' : 'bg-[#4A7C0E]' }}"
+                                                    class="h-1.5 w-1.5 shrink-0 rounded-full {{ $isLow ? 'bg-[#0B1405]' : 'bg-[#4A7C0E]' }}"
                                                     aria-hidden="true"
                                                 ></span>
-                                                <span>{{ $isLow ? 'Di bawah min.' : 'Aman' }}</span>
+                                                <span class="font-bold text-[#0B1405]">
+                                                    {{ $produk->stok_saat_ini }} {{ $produk->satuan }}
+                                                </span>
+                                            </div>
+                                            <span class="block pl-3.5 text-xs text-[#4A7C0E]">
+                                                Min. {{ $produk->stok_minimum }} {{ $produk->satuan }}@if ($isLow) · Di bawah min.@endif
                                             </span>
                                         </td>
                                         <td class="px-4 py-3.5 text-right">
-                                            <a
-                                                href="{{ route('riwayat.index', ['produk_id' => $produk->id]) }}"
-                                                class="inline-flex min-h-[44px] sm:min-h-[38px] items-center rounded-lg border border-[#4A7C0E]/30 bg-white px-3 text-xs font-semibold text-[#1F3D0D] transition-colors hover:bg-[#EAFED6]"
-                                            >
-                                                Lihat Riwayat
-                                            </a>
+                                            <div class="inline-flex flex-wrap items-center justify-end gap-2">
+                                                <button
+                                                    type="button"
+                                                    data-motion-press
+                                                    data-catat-cepat-trigger
+                                                    data-catat-mode="produk"
+                                                    data-catat-tipe="masuk"
+                                                    data-catat-produk-id="{{ $produk->id }}"
+                                                    class="inline-flex min-h-[44px] sm:min-h-[38px] items-center justify-center rounded-xl border border-[#4A7C0E]/35 bg-white px-3.5 text-xs font-bold text-[#1F3D0D] transition-colors hover:bg-[#EAFED6]"
+                                                >
+                                                    + Masuk
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    data-motion-press
+                                                    data-catat-cepat-trigger
+                                                    data-catat-mode="produk"
+                                                    data-catat-tipe="keluar"
+                                                    data-catat-produk-id="{{ $produk->id }}"
+                                                    class="inline-flex min-h-[44px] sm:min-h-[38px] items-center justify-center rounded-xl bg-[#8FD728] px-3.5 text-xs font-bold text-[#0B1405] transition-colors hover:bg-[#C7F45B]"
+                                                >
+                                                    − Keluar
+                                                </button>
+
+                                                <a
+                                                    href="{{ route('riwayat.index', ['produk_id' => $produk->id]) }}"
+                                                    class="inline-flex min-h-[44px] sm:min-h-[38px] items-center justify-center rounded-xl border border-[#4A7C0E]/25 px-3 text-xs font-medium text-[#4A7C0E] transition-colors hover:bg-[#EAFED6] hover:text-[#0B1405]"
+                                                >
+                                                    Riwayat
+                                                </a>
+                                            </div>
                                         </td>
                                     </tr>
                                 @endforeach
@@ -216,50 +258,74 @@
                 </section>
             </div>
 
-            {{-- Daftar Kartu Mobile (< 640px, tap target >= 44px) --}}
+            {{-- Daftar Kartu Mobile (< 640px, tap target >= 44px, Layar 07) --}}
             <div data-stok-mobile-wrap class="{{ $resolvedProdukList->isEmpty() ? 'hidden' : '' }}">
                 <section class="grid gap-3 sm:hidden" aria-label="Daftar produk mobile">
                     @foreach ($resolvedProdukList as $produk)
                         @php
                             $isLow = $produk->isDiBawahMinimum();
+                            $isSaved = $savedProductId !== null && $savedProductId === (int) $produk->id;
                             $searchHaystack = mb_strtolower(
                                 trim($produk->nama . ' ' . ($produk->kategori?->nama ?? '') . ' ' . ($produk->supplier?->nama ?? ''))
                             );
                         @endphp
                         <article
                             data-stok-item
+                            data-produk-id="{{ $produk->id }}"
                             data-kategori-id="{{ $produk->kategori_id }}"
                             data-search="{{ $searchHaystack }}"
+                            @if ($isSaved) data-saved-row="true" @endif
                             class="okcek-card rounded-2xl p-4 space-y-3"
                         >
                             <div class="flex items-start justify-between gap-3">
-                                <div>
-                                    <h2 class="text-sm font-bold text-[#0B1405]">{{ $produk->nama }}</h2>
+                                <div class="min-w-0">
+                                    <h2 class="text-[15px] font-bold text-[#0B1405]">{{ $produk->nama }}</h2>
                                     <p class="text-xs text-[#4A7C0E]">
                                         {{ $produk->kategori?->nama ?? '-' }} · {{ $produk->supplier?->nama ?? '-' }}
                                     </p>
-                                </div>
-                                <span class="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold {{ $isLow ? 'text-[#0B1405]' : 'text-[#1F3D0D]' }}">
-                                    <span class="h-1.5 w-1.5 rounded-full {{ $isLow ? 'bg-[#8FD728]' : 'bg-[#4A7C0E]' }}" aria-hidden="true"></span>
-                                    <span>{{ $isLow ? 'Di bawah min.' : 'Aman' }}</span>
-                                </span>
-                            </div>
-
-                            <div class="flex items-center justify-between gap-3 border-t border-[#4A7C0E]/15 pt-3">
-                                <div class="okcek-tabular">
-                                    <p class="text-[11px] font-semibold uppercase tracking-wider text-[#4A7C0E]">Stok Kini</p>
-                                    <p class="text-base font-bold text-[#0B1405]">
-                                        {{ $produk->stok_saat_ini }} {{ $produk->satuan }}
-                                        <span class="text-xs font-normal text-[#4A7C0E]">(min. {{ $produk->stok_minimum }})</span>
+                                    <p class="mt-0.5 text-[11px] text-[#4A7C0E] okcek-tabular">
+                                        Min. {{ $produk->stok_minimum }} {{ $produk->satuan }}@if ($isLow) · Di bawah min.@endif
                                     </p>
                                 </div>
 
+                                <span class="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold text-[#0B1405] okcek-tabular">
+                                    <span class="h-2 w-2 rounded-full {{ $isLow ? 'bg-[#0B1405]' : 'bg-[#8FD728]' }}" aria-hidden="true"></span>
+                                    <span>{{ $produk->stok_saat_ini }} {{ $produk->satuan }}</span>
+                                </span>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2.5 pt-1">
+                                <button
+                                    type="button"
+                                    data-motion-press
+                                    data-catat-cepat-trigger
+                                    data-catat-mode="produk"
+                                    data-catat-tipe="masuk"
+                                    data-catat-produk-id="{{ $produk->id }}"
+                                    class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#4A7C0E]/35 bg-[#EAFED6]/65 px-3 text-xs font-bold text-[#0B1405] transition-colors hover:bg-[#EAFED6]"
+                                >
+                                    + Barang Masuk
+                                </button>
+
+                                <button
+                                    type="button"
+                                    data-motion-press
+                                    data-catat-cepat-trigger
+                                    data-catat-mode="produk"
+                                    data-catat-tipe="keluar"
+                                    data-catat-produk-id="{{ $produk->id }}"
+                                    class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#8FD728] px-3 text-xs font-bold text-[#0B1405] transition-colors hover:bg-[#C7F45B]"
+                                >
+                                    − Catat Keluar
+                                </button>
+                            </div>
+
+                            <div class="border-t border-[#4A7C0E]/15 pt-2 flex justify-end">
                                 <a
                                     href="{{ route('riwayat.index', ['produk_id' => $produk->id]) }}"
-                                    data-motion-press
-                                    class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#4A7C0E]/35 bg-white px-4 text-xs font-bold text-[#1F3D0D] hover:bg-[#EAFED6]"
+                                    class="inline-flex min-h-[44px] items-center px-2 text-xs font-semibold text-[#1F3D0D] underline underline-offset-2"
                                 >
-                                    Lihat Riwayat
+                                    Lihat Riwayat Transaksi
                                 </a>
                             </div>
                         </article>
@@ -293,18 +359,21 @@
             </section>
         @endif
 
-        {{-- Catatan Operasional Gudang (tanpa border-l-4) --}}
+        {{-- Tips Pemakaian Catatan Non-Penjualan (border simetris, bebas border-l-* & bebas pill) --}}
         <div class="okcek-card rounded-2xl p-4 sm:p-5 text-xs leading-5 text-[#1F3D0D]">
-            <p class="font-bold text-[#0B1405]">Informasi pencatatan stok</p>
+            <p class="font-bold text-[#0B1405]">Tips pengisian catatan barang keluar</p>
             <p class="mt-1 text-[#4A7C0E]">
-                @if ($isOwner)
-                    Menu pencatatan barang masuk dan keluar cepat akan terhubung di halaman ini pada tahap berikutnya. Perubahan data produk, kategori, dan pemasok tersedia di menu Master Data.
-                @else
-                    Halaman ini menampilkan daftar produk dan saldo stok terkini sesuai hak akses Staf Gudang. Fitur catat barang masuk dan keluar cepat akan aktif pada tahap berikutnya.
-                @endif
+                Kolom "Catatan" wajib diisi singkat bila barang dipakai sendiri, rusak / susut, atau diambil tanpa nota penjualan agar selisih stok mudah dilacak di Riwayat Transaksi.
             </p>
         </div>
     </div>
+
+    {{-- Komponen Slide-Over Drawer Catat Cepat --}}
+    <x-catat-cepat-drawer
+        :produk-options="$drawerProdukOptions"
+        default-tipe="masuk"
+        :auto-open="$shouldAutoOpenCatat"
+    />
 @endsection
 
 @push('scripts')
