@@ -184,9 +184,21 @@
                     </button>
                 </form>
 
-                <p class="rounded-xl border border-[#4A7C0E]/25 bg-[#EAFED6]/45 px-4 py-3 text-xs leading-5 text-[#1F3D0D]">
-                    Akses Pemilik Toko dan Staf Gudang dipisahkan otomatis oleh server. Hubungi Pemilik Toko bila akun Anda belum aktif.
-                </p>
+                <div class="border-t border-[#4A7C0E]/20 pt-4 space-y-3">
+                    <p class="text-center text-sm text-[#1F3D0D]">
+                        Belum punya akun?
+                        <a
+                            href="{{ route('register') }}"
+                            class="inline-flex min-h-[44px] items-center rounded-lg px-1.5 font-bold text-[#0B1405] underline decoration-[#4A7C0E] underline-offset-4 transition-colors hover:bg-[#EAFED6] hover:text-[#1F3D0D]"
+                        >
+                            Buat akun
+                        </a>
+                    </p>
+
+                    <p class="rounded-xl border border-[#4A7C0E]/25 bg-[#EAFED6]/45 px-4 py-3 text-xs leading-5 text-[#1F3D0D]">
+                        Akses Pemilik Toko dan Staf Gudang dipisahkan otomatis oleh server. Hubungi Pemilik Toko bila akun Anda belum aktif.
+                    </p>
+                </div>
             </div>
         </main>
     </div>
