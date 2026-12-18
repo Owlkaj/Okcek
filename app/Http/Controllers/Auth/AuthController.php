@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Http\Requests\Auth\RegisterRequest;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -41,6 +44,59 @@ class AuthController extends Controller
     public function showLogin(): View
     {
         return view('auth.login');
+    }
+
+    /**
+     * Menampilkan halaman pendaftaran akun Pemilik Toko baru.
+     */
+    public function showRegister(): View
+    {
+        return view('auth.register');
+    }
+
+    /**
+     * Mendaftarkan akun Pemilik Toko baru dan langsung membuat sesi masuk aman.
+     */
+    public function register(RegisterRequest $request): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validated();
+
+        // Pendaftaran publik selalu menetapkan peran Pemilik Toko aktif;
+        // field role maupun is_active dari payload pengguna diabaikan sepenuhnya.
+        $user = User::query()->create([
+            'nama' => trim((string) $validated['nama']),
+            'email' => mb_strtolower(trim((string) $validated['email'])),
+            'password' => Hash::make((string) $validated['password']),
+            'role' => User::ROLE_PEMILIK,
+            'is_active' => true,
+        ]);
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        $targetUrl = route('pemilik.dasbor');
+        $message = 'Akun berhasil dibuat. Selamat datang di Okcek!';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => $message,
+                'data' => [
+                    'user' => [
+                        'id' => $user->id,
+                        'nama' => $user->nama,
+                        'email' => $user->email,
+                        'role' => $user->role,
+                        'is_active' => $user->is_active,
+                    ],
+                    'redirect_to' => $targetUrl,
+                ],
+            ], 201);
+        }
+
+        return redirect()
+            ->route('pemilik.dasbor')
+            ->with('success', $message);
     }
 
     /**

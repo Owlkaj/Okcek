@@ -125,7 +125,7 @@ class SecurityAndRbacAuditTest extends TestCase
         ]);
 
         // Verifikasi setiap rute terlindungi di daftar rute memiliki middleware auth & active
-        $publicUris = ['/', 'login', 'up', 'preview/pemilik', 'preview/staf', 'storage/{path}'];
+        $publicUris = ['/', 'login', 'register', 'up', 'preview/pemilik', 'preview/staf', 'storage/{path}'];
         foreach (Route::getRoutes() as $route) {
             $uri = $route->uri();
             if (in_array($uri, $publicUris, true) || str_starts_with($uri, '_')) {
