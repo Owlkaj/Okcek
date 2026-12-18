@@ -25,12 +25,19 @@ class PrediksiStokService
      *     sorotanUtama: ?array<string, mixed>,
      *     grafikKeluar30Hari: list<array{label_tanggal: string, tanggal: string, total_keluar: int, is_outlier: bool}>,
      *     ringkasanBelanja: list<array<string, mixed>>,
-     *     prediksiList: list<array<string, mixed>>
+     *     prediksiList: list<array<string, mixed>>,
+     *     produkOptions: list<array{id: int, nama: string, satuan: string, stok_saat_ini: int}>
      * }
      */
     public function dasborData(): array
     {
-        ['items' => $prediksiList, 'outlierDates' => $outlierDates, 'dailyTotals' => $dailyTotals, 'windowStart' => $windowStart] = $this->evaluateAll(self::DEFAULT_HARI);
+        [
+            'items' => $prediksiList,
+            'outlierDates' => $outlierDates,
+            'dailyTotals' => $dailyTotals,
+            'windowStart' => $windowStart,
+            'produkOptions' => $produkOptions,
+        ] = $this->evaluateAll(self::DEFAULT_HARI);
 
         $daftarBelanja = $this->buildDaftarBelanjaFromItems($prediksiList, self::DEFAULT_HARI);
 
@@ -99,6 +106,7 @@ class PrediksiStokService
             'grafikKeluar30Hari' => $grafikKeluar30Hari,
             'ringkasanBelanja' => $ringkasanBelanja,
             'prediksiList' => $prediksiList,
+            'produkOptions' => $produkOptions,
         ];
     }
 
@@ -129,6 +137,37 @@ class PrediksiStokService
     }
 
     /**
+     * Menyusun payload lengkap halaman Daftar Belanja sekaligus produkOptions & badge 7 hari dalam 3 query saja.
+     *
+     * @return array{
+     *     hari: int,
+     *     ringkasanTotal: array{jumlah_supplier: int, jumlah_produk: int, total_unit_beli: int},
+     *     grupSupplier: list<array<string, mixed>>,
+     *     produkOptions: list<array{id: int, nama: string, satuan: string, stok_saat_ini: int}>,
+     *     shoppingCountDefault: int
+     * }
+     */
+    public function daftarBelanjaLengkap(int $hari = self::DEFAULT_HARI): array
+    {
+        ['items' => $items, 'produkOptions' => $produkOptions] = $this->evaluateAll($hari);
+        $belanja = $this->buildDaftarBelanjaFromItems($items, $hari);
+
+        $shoppingCountDefault = $hari === self::DEFAULT_HARI
+            ? $belanja['ringkasanTotal']['jumlah_produk']
+            : count(array_filter(
+                $items,
+                fn (array $item): bool => ($item['sisa_hari'] !== null && $item['sisa_hari'] <= self::DEFAULT_HARI)
+                    || $item['is_di_bawah_minimum'] === true
+            ));
+
+        return [
+            ...$belanja,
+            'produkOptions' => $produkOptions,
+            'shoppingCountDefault' => $shoppingCountDefault,
+        ];
+    }
+
+    /**
      * Mengambil opsi ringkas produk terurut nama untuk Drawer Catat Cepat di Dasbor & Daftar Belanja.
      *
      * @return list<array{id: int, nama: string, satuan: string, stok_saat_ini: int}>
@@ -155,7 +194,8 @@ class PrediksiStokService
      *     items: list<array<string, mixed>>,
      *     outlierDates: array<string, true>,
      *     dailyTotals: array<string, int>,
-     *     windowStart: Carbon
+     *     windowStart: Carbon,
+     *     produkOptions: list<array{id: int, nama: string, satuan: string, stok_saat_ini: int}>
      * }
      */
     private function evaluateAll(int $hari): array
@@ -170,6 +210,16 @@ class PrediksiStokService
             ->orderBy('nama')
             ->get();
 
+        $produkOptions = $produkList
+            ->map(fn (Produk $produk): array => [
+                'id' => (int) $produk->id,
+                'nama' => $produk->nama,
+                'satuan' => $produk->satuan,
+                'stok_saat_ini' => (int) $produk->stok_saat_ini,
+            ])
+            ->values()
+            ->all();
+
         $earliestTxDates = TransaksiStok::query()
             ->selectRaw('produk_id, MIN(tanggal) AS earliest_tanggal')
             ->groupBy('produk_id')
@@ -177,8 +227,7 @@ class PrediksiStokService
 
         $keluar30hRows = TransaksiStok::query()
             ->where('tipe', TransaksiStok::TIPE_KELUAR)
-            ->whereDate('tanggal', '>=', $windowStartStr)
-            ->whereDate('tanggal', '<=', $todayStr)
+            ->dalamRentangTanggal($windowStartStr, $todayStr)
             ->orderBy('tanggal')
             ->orderBy('id')
             ->get(['id', 'produk_id', 'jumlah', 'tanggal']);
@@ -226,6 +275,7 @@ class PrediksiStokService
             'outlierDates' => $outlierDates,
             'dailyTotals' => $dailyTotals,
             'windowStart' => $windowStart,
+            'produkOptions' => $produkOptions,
         ];
     }
 

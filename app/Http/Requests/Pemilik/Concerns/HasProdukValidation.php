@@ -25,7 +25,7 @@ trait HasProdukValidation
         return [
             'nama' => ['required', 'string', 'max:150'],
             'satuan' => ['required', 'string', 'max:50'],
-            'stok_minimum' => ['required', 'integer', 'min:0'],
+            'stok_minimum' => ['required', 'integer', 'min:0', 'max:2147483647'],
             'kategori_id' => ['required', 'integer', 'exists:kategori,id'],
             'supplier_id' => ['required', 'integer', 'exists:supplier,id'],
         ];
@@ -46,12 +46,14 @@ trait HasProdukValidation
             'stok_minimum.required' => 'Batas stok minimum wajib diisi.',
             'stok_minimum.integer' => 'Batas stok minimum harus berupa bilangan bulat.',
             'stok_minimum.min' => 'Batas stok minimum tidak boleh bernilai negatif.',
+            'stok_minimum.max' => 'Batas stok minimum melebihi batas maksimal yang diizinkan.',
             'kategori_id.required' => 'Kategori produk wajib dipilih.',
             'kategori_id.exists' => 'Kategori yang dipilih tidak ditemukan.',
             'supplier_id.required' => 'Pemasok produk wajib dipilih.',
             'supplier_id.exists' => 'Pemasok yang dipilih tidak ditemukan.',
             'stok_awal.integer' => 'Stok awal harus berupa bilangan bulat.',
             'stok_awal.min' => 'Stok awal tidak boleh bernilai negatif.',
+            'stok_awal.max' => 'Stok awal melebihi batas maksimal yang diizinkan.',
         ];
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\TransaksiStokFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -79,5 +80,24 @@ class TransaksiStok extends Model
     public function logTransaksi(): HasMany
     {
         return $this->hasMany(LogTransaksi::class, 'transaksi_id');
+    }
+
+    /**
+     * Menyaring transaksi dalam rentang tanggal inklusif secara portabel untuk PostgreSQL 17 (pakai indeks) & SQLite.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeDalamRentangTanggal(Builder $query, string $mulai, string $selesai): Builder
+    {
+        if ($query->getConnection()->getDriverName() === 'pgsql') {
+            return $query
+                ->where('tanggal', '>=', $mulai)
+                ->where('tanggal', '<=', $selesai);
+        }
+
+        return $query
+            ->whereDate('tanggal', '>=', $mulai)
+            ->whereDate('tanggal', '<=', $selesai);
     }
 }

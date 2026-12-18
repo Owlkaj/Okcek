@@ -5,6 +5,7 @@
 .env
 .env.*
 !.env.example
+!.env.sqlite.example
 .phpactor.json
 .phpunit.result.cache
 /.fleet

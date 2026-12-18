@@ -39,29 +39,43 @@ Route::middleware(['auth', 'active'])->group(function () {
         // Master Data Produk, Kategori & Pemasok (FR-02, FR-03)
         Route::get('/master-data', [MasterDataController::class, 'index'])->name('master-data');
         Route::post('/produk', [ProdukController::class, 'store'])->name('produk.store');
-        Route::patch('/produk/{produk}', [ProdukController::class, 'update'])->name('produk.update');
-        Route::delete('/produk/{produk}', [ProdukController::class, 'destroy'])->name('produk.destroy');
+        Route::patch('/produk/{produk}', [ProdukController::class, 'update'])
+            ->where('produk', '[0-9]{1,18}')
+            ->name('produk.update');
+        Route::delete('/produk/{produk}', [ProdukController::class, 'destroy'])
+            ->where('produk', '[0-9]{1,18}')
+            ->name('produk.destroy');
 
         Route::post('/kategori', [KategoriController::class, 'store'])->name('kategori.store');
-        Route::patch('/kategori/{kategori}', [KategoriController::class, 'update'])->name('kategori.update');
-        Route::delete('/kategori/{kategori}', [KategoriController::class, 'destroy'])->name('kategori.destroy');
+        Route::patch('/kategori/{kategori}', [KategoriController::class, 'update'])
+            ->where('kategori', '[0-9]{1,18}')
+            ->name('kategori.update');
+        Route::delete('/kategori/{kategori}', [KategoriController::class, 'destroy'])
+            ->where('kategori', '[0-9]{1,18}')
+            ->name('kategori.destroy');
 
         Route::post('/supplier', [SupplierController::class, 'store'])->name('supplier.store');
-        Route::patch('/supplier/{supplier}', [SupplierController::class, 'update'])->name('supplier.update');
-        Route::delete('/supplier/{supplier}', [SupplierController::class, 'destroy'])->name('supplier.destroy');
+        Route::patch('/supplier/{supplier}', [SupplierController::class, 'update'])
+            ->where('supplier', '[0-9]{1,18}')
+            ->name('supplier.update');
+        Route::delete('/supplier/{supplier}', [SupplierController::class, 'destroy'])
+            ->where('supplier', '[0-9]{1,18}')
+            ->name('supplier.destroy');
 
         // Koreksi & Hapus Transaksi Stok Lama + Audit Log (FR-11)
         Route::patch('/transaksi/{transaksi}', [TransaksiController::class, 'update'])
-            ->whereNumber('transaksi')
+            ->where('transaksi', '[0-9]{1,18}')
             ->name('transaksi.update');
         Route::delete('/transaksi/{transaksi}', [TransaksiController::class, 'destroy'])
-            ->whereNumber('transaksi')
+            ->where('transaksi', '[0-9]{1,18}')
             ->name('transaksi.destroy');
 
         // Kelola Akun Staf Gudang (FR-10)
         Route::get('/staf', [StafController::class, 'index'])->name('staf.index');
         Route::post('/staf', [StafController::class, 'store'])->name('staf.store');
-        Route::patch('/staf/{user}/status', [StafController::class, 'toggleStatus'])->name('staf.toggle-status');
+        Route::patch('/staf/{user}/status', [StafController::class, 'toggleStatus'])
+            ->where('user', '[0-9]{1,18}')
+            ->name('staf.toggle-status');
     });
 });
 

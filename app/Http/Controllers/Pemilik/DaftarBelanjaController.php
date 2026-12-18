@@ -30,12 +30,9 @@ class DaftarBelanjaController extends Controller
             return $hari;
         }
 
-        $belanjaData = $prediksiStokService->daftarBelanja($hari);
-        $produkOptions = $prediksiStokService->produkOptions();
-
-        $shoppingCount = $hari === self::DEFAULT_HARI
-            ? $belanjaData['ringkasanTotal']['jumlah_produk']
-            : $prediksiStokService->daftarBelanja(self::DEFAULT_HARI)['ringkasanTotal']['jumlah_produk'];
+        $belanjaData = $prediksiStokService->daftarBelanjaLengkap($hari);
+        $produkOptions = $belanjaData['produkOptions'];
+        $shoppingCount = $belanjaData['shoppingCountDefault'];
 
         if ($request->expectsJson()) {
             return response()->json([

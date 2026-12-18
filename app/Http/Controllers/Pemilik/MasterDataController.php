@@ -27,16 +27,10 @@ class MasterDataController extends Controller
             ? (string) $request->query('tab')
             : 'produk';
 
-        $q = $this->normalizeSearchQuery($request->query('q', ''));
+        $q = $this->normalizeSearchQuery($request->query('q', ''), 100);
         $searchPattern = $this->buildLikePattern($q);
         $likeNamaClause = $this->likeClause();
         $likeKontakClause = $this->likeClause("COALESCE(kontak, '')");
-
-        $counts = [
-            'produk' => Produk::query()->count(),
-            'kategori' => Kategori::query()->count(),
-            'supplier' => Supplier::query()->count(),
-        ];
 
         $produkList = Produk::query()
             ->with(['kategori:id,nama', 'supplier:id,nama'])
@@ -76,6 +70,18 @@ class MasterDataController extends Controller
             })
             ->orderBy('nama')
             ->get();
+
+        $counts = $searchPattern === null
+            ? [
+                'produk' => $produkList->count(),
+                'kategori' => $kategoriList->count(),
+                'supplier' => $supplierList->count(),
+            ]
+            : [
+                'produk' => Produk::query()->count(),
+                'kategori' => Kategori::query()->count(),
+                'supplier' => Supplier::query()->count(),
+            ];
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -125,8 +131,12 @@ class MasterDataController extends Controller
             'produkList' => $produkList,
             'kategoriList' => $kategoriList,
             'supplierList' => $supplierList,
-            'allKategori' => Kategori::query()->orderBy('nama')->get(['id', 'nama']),
-            'allSupplier' => Supplier::query()->orderBy('nama')->get(['id', 'nama']),
+            'allKategori' => $searchPattern === null
+                ? $kategoriList
+                : Kategori::query()->orderBy('nama')->get(['id', 'nama']),
+            'allSupplier' => $searchPattern === null
+                ? $supplierList
+                : Supplier::query()->orderBy('nama')->get(['id', 'nama']),
         ]);
     }
 }

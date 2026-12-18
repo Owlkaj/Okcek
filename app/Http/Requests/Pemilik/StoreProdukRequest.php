@@ -26,7 +26,7 @@ class StoreProdukRequest extends FormRequest
     public function rules(): array
     {
         return array_merge($this->baseProdukRules(), [
-            'stok_awal' => ['nullable', 'integer', 'min:0'],
+            'stok_awal' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
         ]);
     }
 }

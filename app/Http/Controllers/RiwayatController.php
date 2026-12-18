@@ -45,8 +45,7 @@ class RiwayatController extends Controller
             $totalKeluar30h = (int) TransaksiStok::query()
                 ->where('produk_id', $selectedProduk->id)
                 ->where('tipe', TransaksiStok::TIPE_KELUAR)
-                ->whereDate('tanggal', '>=', $start30d)
-                ->whereDate('tanggal', '<=', $today)
+                ->dalamRentangTanggal($start30d, $today)
                 ->sum('jumlah');
 
             $ledgerTotals = TransaksiStok::query()
@@ -94,38 +93,38 @@ class RiwayatController extends Controller
         $logPerubahanPayload = null;
 
         if ($request->user()->can('viewAuditLog', TransaksiStok::class)) {
-            $logQuery = LogTransaksi::query()
-                ->with('user:id,nama')
-                ->orderByDesc('created_at')
-                ->orderByDesc('id');
-
-            if ($selectedProduk !== null) {
-                $logQuery->where('produk_id', $selectedProduk->id);
+            if ($selectedProduk === null) {
+                $logPerubahanList = collect();
+                $logPerubahanPayload = collect();
             } else {
-                $logQuery->whereRaw('1 = 0');
+                $logPerubahanList = LogTransaksi::query()
+                    ->where('produk_id', $selectedProduk->id)
+                    ->with('user:id,nama')
+                    ->orderByDesc('created_at')
+                    ->orderByDesc('id')
+                    ->get()
+                    ->map(function (LogTransaksi $log): LogTransaksi {
+                        if ($log->relationLoaded('user')) {
+                            $log->setRelation('pelaku', $log->user);
+                        }
+
+                        return $log;
+                    });
+
+                $logPerubahanPayload = $logPerubahanList->map(fn (LogTransaksi $log): array => [
+                    'id' => (int) $log->id,
+                    'transaksi_id' => $log->transaksi_id !== null ? (int) $log->transaksi_id : null,
+                    'aksi' => $log->aksi,
+                    'data_sebelum' => $log->data_sebelum,
+                    'data_sesudah' => $log->data_sesudah,
+                    'alasan' => $log->alasan,
+                    'pelaku' => $log->user ? [
+                        'id' => (int) $log->user->id,
+                        'nama' => $log->user->nama,
+                    ] : null,
+                    'created_at' => $log->created_at?->toIso8601String(),
+                ])->values();
             }
-
-            $logPerubahanList = $logQuery->get()->map(function (LogTransaksi $log): LogTransaksi {
-                if ($log->relationLoaded('user')) {
-                    $log->setRelation('pelaku', $log->user);
-                }
-
-                return $log;
-            });
-
-            $logPerubahanPayload = $logPerubahanList->map(fn (LogTransaksi $log): array => [
-                'id' => (int) $log->id,
-                'transaksi_id' => $log->transaksi_id !== null ? (int) $log->transaksi_id : null,
-                'aksi' => $log->aksi,
-                'data_sebelum' => $log->data_sebelum,
-                'data_sesudah' => $log->data_sesudah,
-                'alasan' => $log->alasan,
-                'pelaku' => $log->user ? [
-                    'id' => (int) $log->user->id,
-                    'nama' => $log->user->nama,
-                ] : null,
-                'created_at' => $log->created_at?->toIso8601String(),
-            ])->values();
         }
 
         if ($request->expectsJson()) {

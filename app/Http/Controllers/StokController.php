@@ -19,7 +19,6 @@ class StokController extends Controller
      */
     public function index(Request $request): View|JsonResponse
     {
-        $totalProduk = Produk::query()->count();
         $kategoriList = Kategori::query()
             ->withCount('produk')
             ->orderBy('nama')
@@ -37,6 +36,10 @@ class StokController extends Controller
             ->when($searchPattern !== null, fn ($query) => $query->whereRaw($this->likeClause(), [$searchPattern]))
             ->orderBy('nama')
             ->get();
+
+        $totalProduk = ($kategoriId === null && $searchPattern === null)
+            ? $produkList->count()
+            : Produk::query()->count();
 
         if ($request->expectsJson()) {
             return response()->json([

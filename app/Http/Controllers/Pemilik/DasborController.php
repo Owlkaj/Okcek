@@ -25,7 +25,7 @@ class DasborController extends Controller
 
         $q = $this->resolveSearch($request);
         $dasborData = $prediksiStokService->dasborData();
-        $produkOptions = $prediksiStokService->produkOptions();
+        $produkOptions = $dasborData['produkOptions'];
 
         $prediksiList = $dasborData['prediksiList'];
         if ($q !== '') {
