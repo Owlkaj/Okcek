@@ -10,11 +10,12 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seeder utama basis data Okcek (dilengkapi dengan seeder data sintetis).
+     * Seeder utama basis data Okcek untuk instalasi lokal maupun demo kampus.
      */
     public function run(): void
     {
-        // Seeder data sintetis (UserSeeder, KategoriSeeder, SupplierSeeder,
-        // ProdukSeeder, TransaksiStokSeeder) akan ditambahkan sesuai pembagian tugas tim.
+        $this->call([
+            OkcekDemoSeeder::class,
+        ]);
     }
 }

@@ -10,6 +10,8 @@ use App\Models\TransaksiStok;
 use App\Models\User;
 use App\Services\PrediksiStokService;
 use Database\Seeders\OkcekDemoSeeder;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\PostgresConnection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -528,5 +530,23 @@ class PrediksiDanDasborTest extends TestCase
             ->assertOk()
             ->assertViewIs('pemilik.daftar-belanja')
             ->assertViewHas('grupSupplier');
+    }
+
+    public function test_database_seeder_dan_scope_rentang_tanggal_kompatibel_pgsql_dan_sqlite(): void
+    {
+        $this->seed();
+
+        $this->assertDatabaseCount('users', 3);
+        $this->assertDatabaseHas('users', ['email' => 'pemilik.demo@okcek.local', 'role' => User::ROLE_PEMILIK, 'is_active' => true]);
+        $this->assertDatabaseHas('users', ['email' => 'staf.demo@okcek.local', 'role' => User::ROLE_STAF, 'is_active' => true]);
+        $this->assertDatabaseCount('produk', 10);
+
+        $pgConn = new PostgresConnection(fn () => null, '', '', ['driver' => 'pgsql']);
+        $pgBuilder = (new Builder($pgConn->query()))->setModel(new TransaksiStok);
+        $pgSql = $pgBuilder->dalamRentangTanggal('2026-11-19', '2026-12-18')->toSql();
+
+        $this->assertStringContainsString('"tanggal" >= ?', $pgSql);
+        $this->assertStringContainsString('"tanggal" <= ?', $pgSql);
+        $this->assertStringNotContainsString('::date', $pgSql);
     }
 }

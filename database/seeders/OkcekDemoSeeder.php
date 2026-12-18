@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Hash;
 class OkcekDemoSeeder extends Seeder
 {
     /**
-     * Mengisi data demo sintetis UMKM 30 hari terakhir secara idempoten (tidak dipanggil oleh DatabaseSeeder).
+     * Mengisi data demo sintetis UMKM 30 hari terakhir secara idempoten (dipanggil oleh DatabaseSeeder).
      */
     public function run(): void
     {

@@ -1,59 +1,148 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Okcek — Aplikasi Inventaris UMKM dengan Prediksi Stok Habis 30 Hari
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+**Okcek** adalah aplikasi web manajemen stok untuk toko UMKM yang mengubah pencatatan manual menjadi alur kerja digital terstruktur dengan peringatan proaktif sebelum barang habis. Proyek ini dikembangkan menggunakan **Laravel 12 (arsitektur MVC)**, **Blade + Tailwind CSS + Vite**, dan **Supabase (PostgreSQL)** serta dilengkapi cadangan **SQLite lokal** untuk keperluan demonstrasi luring.
 
-## About Laravel
+> **Konteks Akademik:** Project Akhir Mata Kuliah Pemrograman Berbasis Kerangka Kerja (PBKK), Program Studi Informatika, Fakultas Teknik, Universitas Bengkulu.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Fitur Utama (FR-01 s.d. FR-11 & Prediksi 30 Hari)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Kode | Fitur | Peran | Ringkasan Kemampuan |
+| :--- | :--- | :--- | :--- |
+| **FR-01** | Login & Logout | Pemilik & Staf | Autentikasi berbasis sesi Laravel, hash kata sandi (`bcrypt`), normalisasi email huruf kecil, dan blokir akun nonaktif (`is_active = false`). |
+| **FR-02** | Kelola Produk | Pemilik | Tambah, ubah, dan hapus produk (nama, satuan, kategori, pemasok, stok minimum, serta `stok_awal` atomik ke ledger). |
+| **FR-03** | Kelola Kategori & Pemasok | Pemilik | CRUD kategori dan pemasok dengan proteksi `restrictOnDelete` agar kategori/pemasok yang masih dipakai produk tidak terhapus. |
+| **FR-04** | Catat Barang Masuk | Pemilik & Staf | Menambah saldo `stok_saat_ini` dalam transaksi database atomik (`DB::transaction` + `lockForUpdate`), menolak `jumlah <= 0`. |
+| **FR-05** | Catat Barang Keluar | Pemilik & Staf | Mengurangi saldo dalam maksimal 3 langkah lewat Drawer Catat Cepat, menolak `jumlah > stok_saat_ini`, serta menyediakan pilihan cepat kolom `catatan` (penjualan maupun non-penjualan). |
+| **FR-06** | Riwayat Transaksi | Pemilik & Staf | Menampilkan mutasi barang masuk/keluar per produk terurut terbaru di atas lengkap dengan nama pencatat (termasuk staf nonaktif) dan pencocokan saldo terhadap ledger. |
+| **FR-07** | Peringatan Stok Minimum | Pemilik | Menandai otomatis seluruh produk dengan kondisi `stok_saat_ini <= stok_minimum` di Dasbor Pemilik. |
+| **FR-08** | Prediksi Stok Habis 30 Hari | Pemilik | Menghitung estimasi sisa hari habis berbasis rata-rata keluar 30 hari terakhir beserta 4 kasus batas (`data belum cukup`, riwayat `< 30 hari`, `tak terbatas` untuk pemakaian nol, dan deteksi lonjakan *outlier*). |
+| **FR-09** | Daftar Belanja per Pemasok | Pemilik | Mengelompokkan produk yang perlu dibeli dalam rentang `N` hari ke depan (bawaan `N = 7`, dapat diatur `1..90` hari) per pemasok lengkap dengan saran jumlah beli dan mode cetak. |
+| **FR-10** | Kelola Akun Staf | Pemilik | Membuat akun staf baru dan mengaktifkan/menonaktifkan akun staf beserta pembersihan sesi aktif tanpa menghapus jejak riwayat pencatatan. |
+| **FR-11** | Koreksi & Hapus Transaksi + Audit | Pemilik | Mengoreksi jumlah/catatan atau membatalkan transaksi lama secara atomik (tetap ditolak jika menghasilkan saldo negatif) dan merekam snapshot sebelum-sesudah ke `log_transaksi`. |
 
-## Learning Laravel
+---
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Arsitektur MVC & 6 Entitas Basis Data
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```mermaid
+flowchart LR
+    U["Pengguna (Pemilik / Staf Gudang)"] --> V["View (Blade + Tailwind CSS + Vite)"]
+    V -->|"HTTP Request + CSRF"| MW["Middleware (Auth, ActiveUser, RoleGuard 403)"]
+    MW --> C["Controller + FormRequest + Policy"]
+    C --> S1["StokTransaksiService (DB::transaction + lockForUpdate)"]
+    C --> S2["PrediksiStokService (30 Hari + 4 Kasus Batas)"]
+    S1 --> M["Model Eloquent (6 Entitas)"]
+    S2 --> M
+    M -->|"Driver pgsql (SSL require)"| DB[("Supabase PostgreSQL")]
+    M -.->|"Opsi Cadangan Offline"| FB[("SQLite Lokal")]
+```
 
-## Laravel Sponsors
+**6 Entitas Utama:**
+1. `users` — akun `pemilik` dan `staf` beserta status `is_active`.
+2. `kategori` — pengelompokan produk (`restrictOnDelete`).
+3. `supplier` — data pemasok (`nama`, `kontak`, `restrictOnDelete`).
+4. `produk` — master barang, `stok_saat_ini` (`>= 0`), dan `stok_minimum` (`>= 0`).
+5. `transaksi_stok` — ledger setiap transaksi `masuk` / `keluar`, `jumlah` (`> 0`), `tanggal`, `user_id`, dan `catatan`.
+6. `log_transaksi` — jejak audit permanen `koreksi` dan `hapus` (`data_sebelum`, `data_sesudah`, `alasan`, `transaksi_id` `nullOnDelete`).
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+---
 
-### Premium Partners
+## Prasyarat Sistem
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+- **PHP** `^8.2` (teruji pada PHP `8.2.12`) dengan ekstensi `pdo_pgsql`, `pdo_sqlite`, `mbstring`, `openssl`, `fileinfo`, `ctype`, `json`
+- **Composer** `^2.x`
+- **Node.js** `>= 20` & **npm** (untuk membangun aset Tailwind CSS, Fontsource Poppins luring, GSAP, Lenis, dan Motion)
+- **Git**
 
-## Contributing
+---
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Langkah Instalasi Lokal dari Nol
 
-## Code of Conduct
+### 1. Klon Repositori & Pasang Dependensi
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```powershell
+git clone https://github.com/Owlkaj/Okcek.git okcek
+cd okcek
+composer install --no-interaction --prefer-dist
+npm install
+npm run build
+```
 
-## Security Vulnerabilities
+### 2. Pilih Mode Basis Data
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+#### Mode A — Basis Data Utama: Supabase PostgreSQL (`.env.example`)
 
-## License
+1. Salin template konfigurasi utama dan buat kunci aplikasi:
+   ```powershell
+   Copy-Item .env.example .env
+   php artisan key:generate
+   ```
+2. Buka berkas `.env` dan isi detail koneksi Supabase Anda (`DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT=5432`, `DB_DATABASE=postgres`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SSLMODE=require`).
+   - Jika jaringan Wi-Fi/kampus hanya mendukung IPv4, gunakan **Session Pooler** Supabase (`aws-0-<region>.pooler.supabase.com` dengan username `postgres.<project-ref>`).
+   - Untuk mode demonstrasi atau sidang, biarkan `APP_DEBUG=false` agar tidak pernah menampilkan *stack trace* atau detail SQL.
+3. Jalankan migrasi dan pengisian data demo sintetis (khusus basis data kosong):
+   ```powershell
+   php artisan migrate --force
+   php artisan db:seed --class=OkcekDemoSeeder --force
+   ```
+   > **Peringatan:** Jangan menjalankan `php artisan migrate:fresh` pada database Supabase bersama apabila sudah berisi data kerja tim.
+4. Jalankan server lokal:
+   ```powershell
+   php artisan serve --host=127.0.0.1 --port=8000
+   ```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+#### Mode B — Cadangan SQLite Lokal / Demo Kampus Offline
+
+**Opsi 1 — Skrip Otomatis Satu Perintah (Disarankan saat demo, tanpa mengubah `.env` Supabase):**
+
+```powershell
+.\scripts\demo-sqlite.ps1
+```
+
+Skrip ini otomatis membuat basis data sementara di `storage/app/demo-lokal.sqlite` menggunakan override environment proses (`APP_ENV=production`, `APP_DEBUG=false`, `DB_CONNECTION=sqlite`, `SESSION_DRIVER=file`, `APP_TIMEZONE=Asia/Jakarta`), menjalankan migrasi, mengisi `OkcekDemoSeeder`, memastikan hasil build Vite siap, dan menyalakan server di `http://127.0.0.1:8000`. Gunakan flag `-Fresh` bila ingin mengatur ulang database demo SQLite dari nol.
+
+**Opsi 2 — Konfigurasi Manual dari `.env.sqlite.example`:**
+
+```powershell
+Copy-Item .env.sqlite.example .env
+php artisan key:generate
+New-Item -ItemType File -Path database\database.sqlite -Force | Out-Null
+php artisan migrate:fresh --seed --force
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+---
+
+## Akun Demo Sintetis (`DatabaseSeeder` / `OkcekDemoSeeder`)
+
+Seluruh data contoh bersifat **sintetis** (10 produk, 4 kategori, 3 pemasok, histori 30 hari, 4 kasus batas prediksi + 1 outlier, serta contoh log audit koreksi & hapus):
+
+| Peran | Email | Kata Sandi | Status | Halaman Awal |
+| :--- | :--- | :--- | :--- | :--- |
+| **Pemilik Toko** | `pemilik.demo@okcek.local` | `password123` | Aktif | `/pemilik/dasbor` |
+| **Staf Gudang** | `staf.demo@okcek.local` | `password123` | Aktif | `/stok` |
+| **Staf Nonaktif** *(uji tolak login & histori lama)* | `dina.demo@okcek.local` | `password123` | Nonaktif (`is_active = false`) | Ditolak di `/login` |
+
+---
+
+## Menjalankan Pengujian Otomatis & Pemeriksaan Kode
+
+Seluruh pengujian otomatis dijalankan di `sqlite::memory:` sesuai `phpunit.xml` sehingga **aman dan tidak pernah menyentuh database Supabase live**:
+
+```powershell
+# Jalankan seluruh test suite (Unit + Feature, termasuk audit RBAC 403 & keamanan)
+php artisan test
+
+# Periksa format kode PHP (Laravel Pint)
+php vendor/bin/pint --test
+```
+
+---
+
+## Catatan Keamanan
+
+- Berkas `.env`, `.env.*` (kecuali `.env.example` dan `.env.sqlite.example`), `*.sqlite*`, `/docs`, `/vendor`, `/node_modules`, dan `/public/build` dikecualikan di `.gitignore`.
+- Jangan pernah menuliskan kata sandi atau kunci basis data langsung di kode sumber maupun commit Git.
+- Rute `/preview/*` otomatis nonaktif (`404`) saat `APP_ENV` bernilai non-local (misalnya `production`), dan `APP_DEBUG=false` menjaga agar respons `403`, `404`, `422`, serta `500` tidak pernah membocorkan *stack trace* maupun detail query SQL.
