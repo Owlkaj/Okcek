@@ -21,7 +21,7 @@
     </a>
 
     <div class="min-h-screen grid lg:grid-cols-12">
-        {{-- Panel Kiri Gelap (Brand & Pratinjau Peringatan Stok) --}}
+        {{-- Panel Kiri Gelap (Brand Okcek) --}}
         <section
             data-gsap="login-hero"
             class="okcek-dark-surface relative flex flex-col justify-between bg-[#0B1405] bg-cover bg-center px-6 py-8 text-[#EAFED6] sm:px-10 sm:py-10 lg:col-span-5 lg:px-12 lg:py-12"
@@ -41,26 +41,10 @@
                         Catat barang masuk dan keluar dalam hitungan detik, lalu pantau produk yang perlu segera dibeli berdasarkan pemakaian 30 hari terakhir.
                     </p>
                 </div>
-
-                {{-- Kartu Pratinjau Peringatan Proaktif (border simetris, tanpa pill box) --}}
-                <div class="rounded-2xl border border-[#C7F45B]/30 bg-[#0B1405]/70 p-5 space-y-2">
-                    <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-[#C7F45B]">
-                        CONTOH PENGINGAT PROAKTIF
-                    </p>
-                    <p class="text-lg font-bold text-[#EAFED6] okcek-tabular">
-                        Materai 10.000 · Sisa 2,0 hari
-                    </p>
-                    <p class="text-xs leading-5 text-[#EAFED6]/80 okcek-tabular">
-                        Saldo kini 6 lembar (min. 15) · Rata keluar 3,0/hari · Agen Pos
-                    </p>
-                    <p class="text-xs font-semibold text-[#8FD728] okcek-tabular">
-                        Saran Beli: +15 lembar · Catat staf maks. 3 langkah
-                    </p>
-                </div>
             </div>
 
             <p class="mt-8 text-xs text-[#EAFED6]/70">
-                Toko Sinar Berkah · Okcek Inventaris UMKM
+                Okcek Inventaris UMKM
             </p>
         </section>
 
