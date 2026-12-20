@@ -23,6 +23,8 @@ class MasterDataController extends Controller
     {
         Gate::authorize('viewAny', Produk::class);
 
+        $tokoId = (int) $request->user()->toko_id;
+
         $tab = in_array($request->query('tab'), ['produk', 'kategori', 'pemasok'], true)
             ? (string) $request->query('tab')
             : 'produk';
@@ -33,13 +35,17 @@ class MasterDataController extends Controller
         $likeKontakClause = $this->likeClause("COALESCE(kontak, '')");
 
         $produkList = Produk::query()
+            ->untukToko($tokoId)
             ->with(['kategori:id,nama', 'supplier:id,nama'])
-            ->withCount(['transaksiStok', 'logTransaksi'])
-            ->when($searchPattern !== null, function ($query) use ($searchPattern, $likeNamaClause): void {
-                $query->where(function ($subQuery) use ($searchPattern, $likeNamaClause): void {
+            ->withCount([
+                'transaksiStok' => fn ($query) => $query->untukToko($tokoId),
+                'logTransaksi' => fn ($query) => $query->untukToko($tokoId),
+            ])
+            ->when($searchPattern !== null, function ($query) use ($searchPattern, $likeNamaClause, $tokoId): void {
+                $query->where(function ($subQuery) use ($searchPattern, $likeNamaClause, $tokoId): void {
                     $subQuery->whereRaw($likeNamaClause, [$searchPattern])
-                        ->orWhereHas('kategori', fn ($rel) => $rel->whereRaw($likeNamaClause, [$searchPattern]))
-                        ->orWhereHas('supplier', fn ($rel) => $rel->whereRaw($likeNamaClause, [$searchPattern]));
+                        ->orWhereHas('kategori', fn ($rel) => $rel->untukToko($tokoId)->whereRaw($likeNamaClause, [$searchPattern]))
+                        ->orWhereHas('supplier', fn ($rel) => $rel->untukToko($tokoId)->whereRaw($likeNamaClause, [$searchPattern]));
                 });
             })
             ->orderBy('nama')
@@ -55,13 +61,15 @@ class MasterDataController extends Controller
             });
 
         $kategoriList = Kategori::query()
-            ->withCount('produk')
+            ->untukToko($tokoId)
+            ->withCount(['produk' => fn ($query) => $query->untukToko($tokoId)])
             ->when($searchPattern !== null, fn ($query) => $query->whereRaw($likeNamaClause, [$searchPattern]))
             ->orderBy('nama')
             ->get();
 
         $supplierList = Supplier::query()
-            ->withCount('produk')
+            ->untukToko($tokoId)
+            ->withCount(['produk' => fn ($query) => $query->untukToko($tokoId)])
             ->when($searchPattern !== null, function ($query) use ($searchPattern, $likeNamaClause, $likeKontakClause): void {
                 $query->where(function ($subQuery) use ($searchPattern, $likeNamaClause, $likeKontakClause): void {
                     $subQuery->whereRaw($likeNamaClause, [$searchPattern])
@@ -78,9 +86,9 @@ class MasterDataController extends Controller
                 'supplier' => $supplierList->count(),
             ]
             : [
-                'produk' => Produk::query()->count(),
-                'kategori' => Kategori::query()->count(),
-                'supplier' => Supplier::query()->count(),
+                'produk' => Produk::query()->untukToko($tokoId)->count(),
+                'kategori' => Kategori::query()->untukToko($tokoId)->count(),
+                'supplier' => Supplier::query()->untukToko($tokoId)->count(),
             ];
 
         if ($request->expectsJson()) {
@@ -133,10 +141,10 @@ class MasterDataController extends Controller
             'supplierList' => $supplierList,
             'allKategori' => $searchPattern === null
                 ? $kategoriList
-                : Kategori::query()->orderBy('nama')->get(['id', 'nama']),
+                : Kategori::query()->untukToko($tokoId)->orderBy('nama')->get(['id', 'nama']),
             'allSupplier' => $searchPattern === null
                 ? $supplierList
-                : Supplier::query()->orderBy('nama')->get(['id', 'nama']),
+                : Supplier::query()->untukToko($tokoId)->orderBy('nama')->get(['id', 'nama']),
         ]);
     }
 }

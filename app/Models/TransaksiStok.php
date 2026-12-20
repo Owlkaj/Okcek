@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikToko;
 use Database\Factories\TransaksiStokFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class TransaksiStok extends Model
 {
     /** @use HasFactory<TransaksiStokFactory> */
-    use HasFactory;
+    use HasFactory, MilikToko;
 
     public const TIPE_MASUK = 'masuk';
 
@@ -29,6 +30,7 @@ class TransaksiStok extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'toko_id',
         'produk_id',
         'user_id',
         'tipe',
@@ -38,6 +40,18 @@ class TransaksiStok extends Model
     ];
 
     /**
+     * Mengisi toko_id dari produk terkait bila pemanggil lama tidak menyertakannya.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (self $transaksi): void {
+            if ($transaksi->toko_id === null && $transaksi->produk_id !== null) {
+                $transaksi->toko_id = Produk::query()->whereKey($transaksi->produk_id)->value('toko_id');
+            }
+        });
+    }
+
+    /**
      * Konversi tipe atribut model.
      *
      * @return array<string, string>
@@ -45,6 +59,7 @@ class TransaksiStok extends Model
     protected function casts(): array
     {
         return [
+            'toko_id' => 'integer',
             'produk_id' => 'integer',
             'user_id' => 'integer',
             'jumlah' => 'integer',

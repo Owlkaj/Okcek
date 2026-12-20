@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Produk;
+use App\Models\Toko;
 use App\Models\TransaksiStok;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -20,6 +21,7 @@ class TransaksiStokFactory extends Factory
     public function definition(): array
     {
         return [
+            'toko_id' => fn () => TokoFactory::defaultId(),
             'produk_id' => Produk::factory(),
             'user_id' => User::factory(),
             'tipe' => TransaksiStok::TIPE_MASUK,
@@ -49,6 +51,18 @@ class TransaksiStokFactory extends Factory
             'tipe' => TransaksiStok::TIPE_KELUAR,
             'jumlah' => $jumlah,
             'catatan' => $catatan,
+        ]);
+    }
+
+    /**
+     * Mengikat transaksi beserta produk dan pengguna bawaannya ke toko tertentu.
+     */
+    public function untukToko(Toko $toko): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'toko_id' => $toko->id,
+            'produk_id' => Produk::factory()->untukToko($toko),
+            'user_id' => User::factory()->untukToko($toko),
         ]);
     }
 }

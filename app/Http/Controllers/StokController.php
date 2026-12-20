@@ -8,6 +8,7 @@ use App\Models\Produk;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class StokController extends Controller
@@ -15,22 +16,27 @@ class StokController extends Controller
     use EscapesLikePattern;
 
     /**
-     * Menampilkan daftar produk dan stok terkini untuk Pemilik Toko dan Staf Gudang (FR-04/FR-05).
+     * Menampilkan daftar produk dan stok terkini milik toko pengguna (FR-04/FR-05).
      */
     public function index(Request $request): View|JsonResponse
     {
+        $tokoId = (int) $request->user()->toko_id;
+
         $kategoriList = Kategori::query()
-            ->withCount('produk')
+            ->untukToko($tokoId)
+            ->withCount(['produk' => fn ($query) => $query->untukToko($tokoId)])
             ->orderBy('nama')
             ->get();
 
         ['q' => $q, 'kategoriId' => $kategoriId] = $this->resolveFilters(
             $request,
-            $kategoriList->pluck('id')->all()
+            $kategoriList->pluck('id')->all(),
+            $tokoId
         );
         $searchPattern = $this->buildLikePattern($q);
 
         $produkList = Produk::query()
+            ->untukToko($tokoId)
             ->with(['kategori:id,nama', 'supplier:id,nama'])
             ->when($kategoriId !== null, fn ($query) => $query->where('kategori_id', $kategoriId))
             ->when($searchPattern !== null, fn ($query) => $query->whereRaw($this->likeClause(), [$searchPattern]))
@@ -39,7 +45,7 @@ class StokController extends Controller
 
         $totalProduk = ($kategoriId === null && $searchPattern === null)
             ? $produkList->count()
-            : Produk::query()->count();
+            : Produk::query()->untukToko($tokoId)->count();
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -89,7 +95,7 @@ class StokController extends Controller
      * @param  list<int|string>  $validKategoriIds
      * @return array{q: string, kategoriId: ?int}
      */
-    private function resolveFilters(Request $request, array $validKategoriIds): array
+    private function resolveFilters(Request $request, array $validKategoriIds, int $tokoId): array
     {
         $rawQuery = $request->query('q');
         $rawKategoriId = $request->query('kategori_id');
@@ -102,14 +108,19 @@ class StokController extends Controller
                 ],
                 [
                     'q' => ['nullable', 'string', 'max:100'],
-                    'kategori_id' => ['nullable', 'integer', 'min:1', 'exists:kategori,id'],
+                    'kategori_id' => [
+                        'nullable',
+                        'integer',
+                        'min:1',
+                        Rule::exists('kategori', 'id')->where(fn ($query) => $query->where('toko_id', $tokoId)),
+                    ],
                 ],
                 [
                     'q.string' => 'Kata kunci pencarian harus berupa teks.',
                     'q.max' => 'Kata kunci pencarian maksimal 100 karakter.',
                     'kategori_id.integer' => 'Kategori yang dipilih tidak valid.',
                     'kategori_id.min' => 'Kategori yang dipilih tidak valid.',
-                    'kategori_id.exists' => 'Kategori yang dipilih tidak ditemukan.',
+                    'kategori_id.exists' => 'Kategori yang dipilih tidak ditemukan pada toko Anda.',
                 ]
             )->validate();
 

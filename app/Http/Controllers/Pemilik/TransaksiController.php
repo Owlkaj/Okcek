@@ -32,7 +32,7 @@ class TransaksiController extends Controller
         try {
             $result = $stokTransaksiService->koreksiTransaksi(
                 transaksi: $transaksi,
-                userId: (int) $request->user()->id,
+                actor: $request->user(),
                 jumlahBaru: (int) $validated['jumlah'],
                 catatanBaru: isset($validated['catatan']) ? (string) $validated['catatan'] : null,
                 alasan: (string) $validated['alasan'],
@@ -74,7 +74,7 @@ class TransaksiController extends Controller
         try {
             $result = $stokTransaksiService->hapusTransaksi(
                 transaksi: $transaksi,
-                userId: (int) $request->user()->id,
+                actor: $request->user(),
                 alasan: (string) $validated['alasan'],
             );
         } catch (SaldoStokNegatifException $exception) {

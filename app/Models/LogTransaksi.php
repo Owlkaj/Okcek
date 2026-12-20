@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikToko;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LogTransaksi extends Model
 {
+    use MilikToko;
+
     public const AKSI_KOREKSI = 'koreksi';
 
     public const AKSI_HAPUS = 'hapus';
@@ -27,6 +30,7 @@ class LogTransaksi extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'toko_id',
         'transaksi_id',
         'produk_id',
         'user_id',
@@ -38,6 +42,18 @@ class LogTransaksi extends Model
     ];
 
     /**
+     * Mengisi toko_id dari produk terkait bila pemanggil lama tidak menyertakannya.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (self $log): void {
+            if ($log->toko_id === null && $log->produk_id !== null) {
+                $log->toko_id = Produk::query()->whereKey($log->produk_id)->value('toko_id');
+            }
+        });
+    }
+
+    /**
      * Konversi tipe atribut model.
      *
      * @return array<string, string>
@@ -45,6 +61,7 @@ class LogTransaksi extends Model
     protected function casts(): array
     {
         return [
+            'toko_id' => 'integer',
             'transaksi_id' => 'integer',
             'produk_id' => 'integer',
             'user_id' => 'integer',

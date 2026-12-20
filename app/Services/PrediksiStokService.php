@@ -29,7 +29,7 @@ class PrediksiStokService
      *     produkOptions: list<array{id: int, nama: string, satuan: string, stok_saat_ini: int}>
      * }
      */
-    public function dasborData(): array
+    public function dasborData(int $tokoId): array
     {
         [
             'items' => $prediksiList,
@@ -37,7 +37,7 @@ class PrediksiStokService
             'dailyTotals' => $dailyTotals,
             'windowStart' => $windowStart,
             'produkOptions' => $produkOptions,
-        ] = $this->evaluateAll(self::DEFAULT_HARI);
+        ] = $this->evaluateAll($tokoId, self::DEFAULT_HARI);
 
         $daftarBelanja = $this->buildDaftarBelanjaFromItems($prediksiList, self::DEFAULT_HARI);
 
@@ -92,8 +92,8 @@ class PrediksiStokService
         return [
             'kpi' => [
                 'total_produk_aktif' => count($prediksiList),
-                'total_kategori' => Kategori::query()->count(),
-                'total_supplier' => Supplier::query()->count(),
+                'total_kategori' => Kategori::query()->untukToko($tokoId)->count(),
+                'total_supplier' => Supplier::query()->untukToko($tokoId)->count(),
                 'jumlah_di_bawah_minimum' => $jumlahDiBawahMinimum,
                 'jumlah_habis_segera' => $jumlahKritis + $jumlahWaspada,
                 'jumlah_kritis' => $jumlahKritis,
@@ -115,9 +115,9 @@ class PrediksiStokService
      *
      * @return list<array<string, mixed>>
      */
-    public function prediksiSemuaProduk(int $hari = self::DEFAULT_HARI): array
+    public function prediksiSemuaProduk(int $tokoId, int $hari = self::DEFAULT_HARI): array
     {
-        return $this->evaluateAll($hari)['items'];
+        return $this->evaluateAll($tokoId, $hari)['items'];
     }
 
     /**
@@ -129,9 +129,9 @@ class PrediksiStokService
      *     grupSupplier: list<array<string, mixed>>
      * }
      */
-    public function daftarBelanja(int $hari = self::DEFAULT_HARI): array
+    public function daftarBelanja(int $tokoId, int $hari = self::DEFAULT_HARI): array
     {
-        ['items' => $items] = $this->evaluateAll($hari);
+        ['items' => $items] = $this->evaluateAll($tokoId, $hari);
 
         return $this->buildDaftarBelanjaFromItems($items, $hari);
     }
@@ -147,9 +147,9 @@ class PrediksiStokService
      *     shoppingCountDefault: int
      * }
      */
-    public function daftarBelanjaLengkap(int $hari = self::DEFAULT_HARI): array
+    public function daftarBelanjaLengkap(int $tokoId, int $hari = self::DEFAULT_HARI): array
     {
-        ['items' => $items, 'produkOptions' => $produkOptions] = $this->evaluateAll($hari);
+        ['items' => $items, 'produkOptions' => $produkOptions] = $this->evaluateAll($tokoId, $hari);
         $belanja = $this->buildDaftarBelanjaFromItems($items, $hari);
 
         $shoppingCountDefault = $hari === self::DEFAULT_HARI
@@ -172,9 +172,10 @@ class PrediksiStokService
      *
      * @return list<array{id: int, nama: string, satuan: string, stok_saat_ini: int}>
      */
-    public function produkOptions(): array
+    public function produkOptions(int $tokoId): array
     {
         return Produk::query()
+            ->untukToko($tokoId)
             ->orderBy('nama')
             ->get(['id', 'nama', 'satuan', 'stok_saat_ini'])
             ->map(fn (Produk $produk): array => [
@@ -198,7 +199,7 @@ class PrediksiStokService
      *     produkOptions: list<array{id: int, nama: string, satuan: string, stok_saat_ini: int}>
      * }
      */
-    private function evaluateAll(int $hari): array
+    private function evaluateAll(int $tokoId, int $hari): array
     {
         $today = now('Asia/Jakarta')->startOfDay();
         $todayStr = $today->toDateString();
@@ -206,6 +207,7 @@ class PrediksiStokService
         $windowStartStr = $windowStart->toDateString();
 
         $produkList = Produk::query()
+            ->untukToko($tokoId)
             ->with(['kategori:id,nama', 'supplier:id,nama,kontak'])
             ->orderBy('nama')
             ->get();
@@ -221,11 +223,13 @@ class PrediksiStokService
             ->all();
 
         $earliestTxDates = TransaksiStok::query()
+            ->untukToko($tokoId)
             ->selectRaw('produk_id, MIN(tanggal) AS earliest_tanggal')
             ->groupBy('produk_id')
             ->pluck('earliest_tanggal', 'produk_id');
 
         $keluar30hRows = TransaksiStok::query()
+            ->untukToko($tokoId)
             ->where('tipe', TransaksiStok::TIPE_KELUAR)
             ->dalamRentangTanggal($windowStartStr, $todayStr)
             ->orderBy('tanggal')

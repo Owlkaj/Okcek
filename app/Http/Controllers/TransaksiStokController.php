@@ -27,7 +27,7 @@ class TransaksiStokController extends Controller
 
         $result = $stokTransaksiService->catatTransaksi(
             produkId: (int) $validated['produk_id'],
-            userId: (int) $request->user()->id,
+            actor: $request->user(),
             tipe: (string) $validated['tipe'],
             jumlah: (int) $validated['jumlah'],
             tanggal: isset($validated['tanggal']) ? (string) $validated['tanggal'] : null,

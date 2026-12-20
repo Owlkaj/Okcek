@@ -21,13 +21,17 @@ class RiwayatController extends Controller
     {
         Gate::authorize('viewAny', TransaksiStok::class);
 
+        $tokoId = (int) $request->user()->toko_id;
+
         $produkList = Produk::query()
+            ->untukToko($tokoId)
             ->orderBy('nama')
             ->get(['id', 'nama', 'satuan', 'stok_saat_ini', 'stok_minimum']);
 
         ['produkId' => $produkId, 'tipe' => $tipe] = $this->resolveFilters(
             $request,
-            $produkList->pluck('id')->all()
+            $produkList->pluck('id')->all(),
+            $tokoId
         );
 
         $selectedProduk = $produkId !== null
@@ -43,12 +47,14 @@ class RiwayatController extends Controller
             $start30d = now('Asia/Jakarta')->subDays(29)->toDateString();
 
             $totalKeluar30h = (int) TransaksiStok::query()
+                ->untukToko($tokoId)
                 ->where('produk_id', $selectedProduk->id)
                 ->where('tipe', TransaksiStok::TIPE_KELUAR)
                 ->dalamRentangTanggal($start30d, $today)
                 ->sum('jumlah');
 
             $ledgerTotals = TransaksiStok::query()
+                ->untukToko($tokoId)
                 ->where('produk_id', $selectedProduk->id)
                 ->selectRaw('COALESCE(SUM(CASE WHEN tipe = ? THEN jumlah ELSE 0 END), 0) AS total_masuk', [TransaksiStok::TIPE_MASUK])
                 ->selectRaw('COALESCE(SUM(CASE WHEN tipe = ? THEN jumlah ELSE 0 END), 0) AS total_keluar', [TransaksiStok::TIPE_KELUAR])
@@ -72,10 +78,11 @@ class RiwayatController extends Controller
             ];
 
             $transaksiList = TransaksiStok::query()
+                ->untukToko($tokoId)
                 ->where('produk_id', $selectedProduk->id)
                 ->when($tipe !== 'semua', fn ($query) => $query->where('tipe', $tipe))
                 ->with('user:id,nama,is_active')
-                ->withCount('logTransaksi')
+                ->withCount(['logTransaksi' => fn ($query) => $query->untukToko($tokoId)])
                 ->orderByDesc('tanggal')
                 ->orderByDesc('id')
                 ->get()
@@ -98,6 +105,7 @@ class RiwayatController extends Controller
                 $logPerubahanPayload = collect();
             } else {
                 $logPerubahanList = LogTransaksi::query()
+                    ->untukToko($tokoId)
                     ->where('produk_id', $selectedProduk->id)
                     ->with('user:id,nama')
                     ->orderByDesc('created_at')
@@ -175,7 +183,7 @@ class RiwayatController extends Controller
      * @param  list<int|string>  $validProdukIds
      * @return array{produkId: ?int, tipe: string}
      */
-    private function resolveFilters(Request $request, array $validProdukIds): array
+    private function resolveFilters(Request $request, array $validProdukIds, int $tokoId): array
     {
         $rawProdukId = $request->query('produk_id');
         $rawTipe = $request->query('tipe');
@@ -187,13 +195,18 @@ class RiwayatController extends Controller
                     'tipe' => $rawTipe === '' ? null : $rawTipe,
                 ],
                 [
-                    'produk_id' => ['nullable', 'integer', 'min:1', 'exists:produk,id'],
+                    'produk_id' => [
+                        'nullable',
+                        'integer',
+                        'min:1',
+                        Rule::exists('produk', 'id')->where(fn ($query) => $query->where('toko_id', $tokoId)),
+                    ],
                     'tipe' => ['nullable', 'string', Rule::in(['semua', TransaksiStok::TIPE_MASUK, TransaksiStok::TIPE_KELUAR])],
                 ],
                 [
                     'produk_id.integer' => 'Produk yang dipilih tidak valid.',
                     'produk_id.min' => 'Produk yang dipilih tidak valid.',
-                    'produk_id.exists' => 'Produk yang dipilih tidak ditemukan.',
+                    'produk_id.exists' => 'Produk yang dipilih tidak ditemukan pada toko Anda.',
                     'tipe.string' => 'Filter jenis transaksi harus berupa semua, masuk, atau keluar.',
                     'tipe.in' => 'Filter jenis transaksi harus berupa semua, masuk, atau keluar.',
                 ]

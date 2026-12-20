@@ -30,7 +30,7 @@ class DaftarBelanjaController extends Controller
             return $hari;
         }
 
-        $belanjaData = $prediksiStokService->daftarBelanjaLengkap($hari);
+        $belanjaData = $prediksiStokService->daftarBelanjaLengkap((int) $request->user()->toko_id, $hari);
         $produkOptions = $belanjaData['produkOptions'];
         $shoppingCount = $belanjaData['shoppingCountDefault'];
 

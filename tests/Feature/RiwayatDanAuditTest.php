@@ -103,6 +103,7 @@ class RiwayatDanAuditTest extends TestCase
 
         // Log audit untuk $txKeluarKemarin agar sudah_dikoreksi = true dan log tampil untuk Pemilik saja
         LogTransaksi::query()->create([
+            'toko_id' => $kertas->toko_id,
             'transaksi_id' => $txKeluarKemarin->id,
             'produk_id' => $kertas->id,
             'user_id' => $pemilik->id,

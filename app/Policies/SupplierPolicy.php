@@ -24,18 +24,20 @@ class SupplierPolicy
     }
 
     /**
-     * Hanya Pemilik Toko yang dapat mengubah data pemasok (FR-03).
+     * Hanya Pemilik Toko pemilik pemasok tersebut yang dapat mengubahnya (FR-03).
      */
     public function update(User $user, Supplier $supplier): bool
     {
-        return $user->isPemilik();
+        return $user->isPemilik()
+            && (int) $user->toko_id === (int) $supplier->toko_id;
     }
 
     /**
-     * Hanya Pemilik Toko yang dapat menghapus pemasok (FR-03).
+     * Hanya Pemilik Toko pemilik pemasok tersebut yang dapat menghapusnya (FR-03).
      */
     public function delete(User $user, Supplier $supplier): bool
     {
-        return $user->isPemilik();
+        return $user->isPemilik()
+            && (int) $user->toko_id === (int) $supplier->toko_id;
     }
 }

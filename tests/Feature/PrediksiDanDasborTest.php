@@ -504,7 +504,8 @@ class PrediksiDanDasborTest extends TestCase
             $this->assertSame($masuk - $keluar, $produk->stok_saat_ini, "Saldo {$produk->nama} tidak cocok dengan ledger.");
         }
 
-        $dasbor = app(PrediksiStokService::class)->dasborData();
+        $pemilik = User::query()->where('email', 'pemilik.demo@okcek.local')->firstOrFail();
+        $dasbor = app(PrediksiStokService::class)->dasborData((int) $pemilik->toko_id);
         $statuses = collect($dasbor['prediksiList'])->pluck('status_prediksi')->unique()->all();
 
         $this->assertContains('normal', $statuses);

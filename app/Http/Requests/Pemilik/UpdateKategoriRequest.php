@@ -8,7 +8,7 @@ use Illuminate\Validation\Rule;
 class UpdateKategoriRequest extends FormRequest
 {
     /**
-     * Hanya Pemilik Toko yang diizinkan mengubah kategori.
+     * Hanya Pemilik Toko pemilik kategori tersebut yang diizinkan mengubahnya.
      */
     public function authorize(): bool
     {
@@ -25,18 +25,22 @@ class UpdateKategoriRequest extends FormRequest
     }
 
     /**
-     * Aturan validasi ubah kategori dengan pengecualian ID saat ini (FR-03).
+     * Aturan validasi ubah kategori dengan pengecualian ID saat ini dan cakupan per toko (FR-03).
      *
      * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
+        $tokoId = (int) ($this->user()?->toko_id ?? 0);
+
         return [
             'nama' => [
                 'required',
                 'string',
                 'max:100',
-                Rule::unique('kategori', 'nama')->ignore($this->route('kategori')),
+                Rule::unique('kategori', 'nama')
+                    ->where(fn ($query) => $query->where('toko_id', $tokoId))
+                    ->ignore($this->route('kategori')),
             ],
         ];
     }
@@ -49,7 +53,7 @@ class UpdateKategoriRequest extends FormRequest
         return [
             'nama.required' => 'Nama kategori wajib diisi.',
             'nama.max' => 'Nama kategori maksimal 100 karakter.',
-            'nama.unique' => 'Nama kategori sudah terdaftar.',
+            'nama.unique' => 'Nama kategori sudah terdaftar pada toko Anda.',
         ];
     }
 }

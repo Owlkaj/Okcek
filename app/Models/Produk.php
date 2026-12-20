@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikToko;
 use Database\Factories\ProdukFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Produk extends Model
 {
     /** @use HasFactory<ProdukFactory> */
-    use HasFactory;
+    use HasFactory, MilikToko;
 
     /**
      * Nama tabel basis data untuk entitas produk.
@@ -24,6 +25,7 @@ class Produk extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'toko_id',
         'nama',
         'satuan',
         'stok_saat_ini',
@@ -40,6 +42,7 @@ class Produk extends Model
     protected function casts(): array
     {
         return [
+            'toko_id' => 'integer',
             'stok_saat_ini' => 'integer',
             'stok_minimum' => 'integer',
             'kategori_id' => 'integer',

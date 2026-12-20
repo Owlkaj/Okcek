@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikToko;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,7 +12,7 @@ use Illuminate\Notifications\Notifiable;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, MilikToko, Notifiable;
 
     public const ROLE_PEMILIK = 'pemilik';
 
@@ -23,6 +24,7 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $fillable = [
+        'toko_id',
         'nama',
         'email',
         'password',
@@ -48,6 +50,7 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
+            'toko_id' => 'integer',
             'password' => 'hashed',
             'is_active' => 'boolean',
         ];
@@ -95,5 +98,13 @@ class User extends Authenticatable
     public function isActive(): bool
     {
         return (bool) $this->is_active;
+    }
+
+    /**
+     * Nama toko aktif yang terikat pada akun ini.
+     */
+    public function namaToko(): ?string
+    {
+        return $this->toko?->nama;
     }
 }

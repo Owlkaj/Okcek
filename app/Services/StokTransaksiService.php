@@ -6,6 +6,8 @@ use App\Exceptions\SaldoStokNegatifException;
 use App\Models\LogTransaksi;
 use App\Models\Produk;
 use App\Models\TransaksiStok;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -16,6 +18,9 @@ class StokTransaksiService
 
     /**
      * Mencatat transaksi barang masuk atau keluar secara atomik dengan penguncian baris produk.
+     *
+     * Produk yang disentuh wajib berada pada toko yang sama dengan pencatat, sehingga
+     * pencatat dari toko lain tidak pernah bisa mengubah saldo stok toko berbeda.
      *
      * @return array{
      *     transaksi_id: int,
@@ -32,7 +37,7 @@ class StokTransaksiService
      */
     public function catatTransaksi(
         int $produkId,
-        int $userId,
+        User $actor,
         string $tipe,
         int $jumlah,
         ?string $tanggal = null,
@@ -50,6 +55,12 @@ class StokTransaksiService
             ]);
         }
 
+        $tokoId = (int) $actor->toko_id;
+
+        if ($tokoId <= 0) {
+            throw new AuthorizationException('Akun Anda belum terhubung ke toko mana pun.');
+        }
+
         $tanggalTransaksi = $tanggal !== null && trim($tanggal) !== ''
             ? Carbon::parse($tanggal, 'Asia/Jakarta')->toDateString()
             : now('Asia/Jakarta')->toDateString();
@@ -60,13 +71,22 @@ class StokTransaksiService
 
         return DB::transaction(function () use (
             $produkId,
-            $userId,
+            $actor,
+            $tokoId,
             $tipe,
             $jumlah,
             $tanggalTransaksi,
             $catatanBersih
         ): array {
-            $produk = Produk::query()->whereKey($produkId)->lockForUpdate()->firstOrFail();
+            $produk = Produk::query()
+                ->whereKey($produkId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ((int) $produk->toko_id !== $tokoId) {
+                throw new AuthorizationException('Produk ini bukan milik toko Anda.');
+            }
+
             $stokSebelum = (int) $produk->stok_saat_ini;
 
             if ($tipe === TransaksiStok::TIPE_KELUAR && $jumlah > $stokSebelum) {
@@ -86,8 +106,9 @@ class StokTransaksiService
             }
 
             $transaksi = TransaksiStok::query()->create([
+                'toko_id' => $tokoId,
                 'produk_id' => $produk->id,
-                'user_id' => $userId,
+                'user_id' => $actor->id,
                 'tipe' => $tipe,
                 'jumlah' => $jumlah,
                 'tanggal' => $tanggalTransaksi,
@@ -131,11 +152,13 @@ class StokTransaksiService
      */
     public function koreksiTransaksi(
         TransaksiStok $transaksi,
-        int $userId,
+        User $actor,
         int $jumlahBaru,
         ?string $catatanBaru,
         string $alasan
     ): array {
+        $this->pastikanSatuToko($transaksi, $actor);
+
         if ($jumlahBaru <= 0) {
             throw ValidationException::withMessages([
                 'jumlah' => ['Jumlah barang harus lebih dari 0.'],
@@ -153,15 +176,26 @@ class StokTransaksiService
             ? trim($catatanBaru)
             : null;
 
+        $tokoId = (int) $actor->toko_id;
+
         return DB::transaction(function () use (
             $transaksi,
-            $userId,
+            $actor,
+            $tokoId,
             $jumlahBaru,
             $catatanBersih,
             $alasanBersih
         ): array {
-            $produk = Produk::query()->whereKey($transaksi->produk_id)->lockForUpdate()->firstOrFail();
-            $transaksiTerkunci = TransaksiStok::query()->whereKey($transaksi->id)->lockForUpdate()->firstOrFail();
+            $produk = Produk::query()
+                ->untukToko($tokoId)
+                ->whereKey($transaksi->produk_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $transaksiTerkunci = TransaksiStok::query()
+                ->untukToko($tokoId)
+                ->whereKey($transaksi->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
             $stokSebelum = (int) $produk->stok_saat_ini;
             $jumlahLama = (int) $transaksiTerkunci->jumlah;
@@ -196,9 +230,10 @@ class StokTransaksiService
             $dataSesudah = $this->buildSnapshot($transaksiTerkunci->fresh(), $stokSesudah);
 
             $log = LogTransaksi::query()->create([
+                'toko_id' => $tokoId,
                 'transaksi_id' => $transaksiTerkunci->id,
                 'produk_id' => $produk->id,
-                'user_id' => $userId,
+                'user_id' => $actor->id,
                 'aksi' => LogTransaksi::AKSI_KOREKSI,
                 'data_sebelum' => $dataSebelum,
                 'data_sesudah' => $dataSesudah,
@@ -237,9 +272,11 @@ class StokTransaksiService
      */
     public function hapusTransaksi(
         TransaksiStok $transaksi,
-        int $userId,
+        User $actor,
         string $alasan
     ): array {
+        $this->pastikanSatuToko($transaksi, $actor);
+
         $alasanBersih = trim($alasan);
         if ($alasanBersih === '') {
             throw ValidationException::withMessages([
@@ -247,9 +284,19 @@ class StokTransaksiService
             ]);
         }
 
-        return DB::transaction(function () use ($transaksi, $userId, $alasanBersih): array {
-            $produk = Produk::query()->whereKey($transaksi->produk_id)->lockForUpdate()->firstOrFail();
-            $transaksiTerkunci = TransaksiStok::query()->whereKey($transaksi->id)->lockForUpdate()->firstOrFail();
+        $tokoId = (int) $actor->toko_id;
+
+        return DB::transaction(function () use ($transaksi, $actor, $tokoId, $alasanBersih): array {
+            $produk = Produk::query()
+                ->untukToko($tokoId)
+                ->whereKey($transaksi->produk_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $transaksiTerkunci = TransaksiStok::query()
+                ->untukToko($tokoId)
+                ->whereKey($transaksi->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
             $stokSebelum = (int) $produk->stok_saat_ini;
             $jumlahLama = (int) $transaksiTerkunci->jumlah;
@@ -273,6 +320,7 @@ class StokTransaksiService
 
             // Samakan perilaku nullOnDelete antara PostgreSQL 17 dan SQLite sebelum baris transaksi dihapus.
             LogTransaksi::query()
+                ->untukToko($tokoId)
                 ->where('transaksi_id', $transaksiId)
                 ->update(['transaksi_id' => null]);
 
@@ -283,9 +331,10 @@ class StokTransaksiService
             ]);
 
             $log = LogTransaksi::query()->create([
+                'toko_id' => $tokoId,
                 'transaksi_id' => null,
                 'produk_id' => $produk->id,
-                'user_id' => $userId,
+                'user_id' => $actor->id,
                 'aksi' => LogTransaksi::AKSI_HAPUS,
                 'data_sebelum' => $dataSebelum,
                 'data_sesudah' => null,
@@ -302,6 +351,18 @@ class StokTransaksiService
                 'log_id' => (int) $log->id,
             ];
         });
+    }
+
+    /**
+     * Menolak aksi lintas toko sebelum transaksi apa pun dijalankan.
+     *
+     * @throws AuthorizationException
+     */
+    private function pastikanSatuToko(TransaksiStok $transaksi, User $actor): void
+    {
+        if ((int) $transaksi->toko_id !== (int) $actor->toko_id) {
+            throw new AuthorizationException('Data transaksi ini bukan milik toko Anda.');
+        }
     }
 
     /**

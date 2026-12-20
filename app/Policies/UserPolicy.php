@@ -23,10 +23,11 @@ class UserPolicy
     }
 
     /**
-     * Hanya Pemilik Toko yang dapat mengubah status aktif akun staf (FR-10).
+     * Hanya Pemilik Toko pemilik akun staf tersebut yang dapat mengubah statusnya (FR-10).
      */
     public function toggleStatus(User $user, User $target): bool
     {
-        return $user->isPemilik();
+        return $user->isPemilik()
+            && (int) $user->toko_id === (int) $target->toko_id;
     }
 }

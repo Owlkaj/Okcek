@@ -16,11 +16,12 @@ class ProdukPolicy
     }
 
     /**
-     * Hanya Pemilik Toko yang dapat melihat detail pengelolaan produk.
+     * Hanya Pemilik Toko pemilik produk tersebut yang dapat melihat detail pengelolaannya.
      */
     public function view(User $user, Produk $produk): bool
     {
-        return $user->isPemilik();
+        return $user->isPemilik()
+            && (int) $user->toko_id === (int) $produk->toko_id;
     }
 
     /**
@@ -32,18 +33,20 @@ class ProdukPolicy
     }
 
     /**
-     * Hanya Pemilik Toko yang dapat mengubah data produk (FR-02).
+     * Hanya Pemilik Toko pemilik produk tersebut yang dapat mengubahnya (FR-02).
      */
     public function update(User $user, Produk $produk): bool
     {
-        return $user->isPemilik();
+        return $user->isPemilik()
+            && (int) $user->toko_id === (int) $produk->toko_id;
     }
 
     /**
-     * Hanya Pemilik Toko yang dapat menghapus produk (FR-02, T11).
+     * Hanya Pemilik Toko pemilik produk tersebut yang dapat menghapusnya (FR-02, T11).
      */
     public function delete(User $user, Produk $produk): bool
     {
-        return $user->isPemilik();
+        return $user->isPemilik()
+            && (int) $user->toko_id === (int) $produk->toko_id;
     }
 }

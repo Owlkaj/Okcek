@@ -21,6 +21,7 @@ class RegisterRequest extends FormRequest
     {
         $nama = $this->input('nama');
         $email = $this->input('email');
+        $namaToko = $this->input('nama_toko');
         $normalized = [];
 
         if (is_string($nama)) {
@@ -29,6 +30,10 @@ class RegisterRequest extends FormRequest
 
         if (is_string($email)) {
             $normalized['email'] = mb_strtolower(trim($email));
+        }
+
+        if (is_string($namaToko)) {
+            $normalized['nama_toko'] = trim($namaToko);
         }
 
         if ($normalized !== []) {
@@ -45,6 +50,7 @@ class RegisterRequest extends FormRequest
     {
         return [
             'nama' => ['required', 'string', 'max:120'],
+            'nama_toko' => ['nullable', 'string', 'max:120'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed'],
         ];
@@ -61,6 +67,8 @@ class RegisterRequest extends FormRequest
             'nama.required' => 'Nama lengkap wajib diisi.',
             'nama.string' => 'Nama lengkap harus berupa teks.',
             'nama.max' => 'Nama lengkap maksimal 120 karakter.',
+            'nama_toko.string' => 'Nama toko harus berupa teks.',
+            'nama_toko.max' => 'Nama toko maksimal 120 karakter.',
             'email.required' => 'Email wajib diisi.',
             'email.string' => 'Email harus berupa teks.',
             'email.email' => 'Format alamat email tidak valid.',

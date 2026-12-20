@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Toko;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -25,6 +26,7 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
+            'toko_id' => fn () => TokoFactory::defaultId(),
             'nama' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'password' => static::$password ??= Hash::make('password'),
@@ -51,6 +53,16 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'is_active' => false,
+        ]);
+    }
+
+    /**
+     * Mengikat akun ke toko tertentu.
+     */
+    public function untukToko(Toko $toko): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'toko_id' => $toko->id,
         ]);
     }
 }

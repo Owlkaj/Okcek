@@ -32,18 +32,20 @@ class TransaksiStokPolicy
     }
 
     /**
-     * Hanya Pemilik Toko yang dapat mengoreksi transaksi lama (FR-11).
+     * Hanya Pemilik Toko pemilik transaksi tersebut yang dapat mengoreksinya (FR-11).
      */
     public function update(User $user, TransaksiStok $transaksi): bool
     {
-        return $user->isPemilik();
+        return $user->isPemilik()
+            && (int) $user->toko_id === (int) $transaksi->toko_id;
     }
 
     /**
-     * Hanya Pemilik Toko yang dapat menghapus transaksi lama (FR-11).
+     * Hanya Pemilik Toko pemilik transaksi tersebut yang dapat menghapusnya (FR-11).
      */
     public function delete(User $user, TransaksiStok $transaksi): bool
     {
-        return $user->isPemilik();
+        return $user->isPemilik()
+            && (int) $user->toko_id === (int) $transaksi->toko_id;
     }
 }

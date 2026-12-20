@@ -25,9 +25,12 @@ class StafController extends Controller
     {
         Gate::authorize('viewAny', User::class);
 
+        $tokoId = (int) $request->user()->toko_id;
+
         $stafList = User::query()
+            ->untukToko($tokoId)
             ->where('role', User::ROLE_STAF)
-            ->withCount('transaksiStok')
+            ->withCount(['transaksiStok' => fn ($query) => $query->untukToko($tokoId)])
             ->orderByDesc('is_active')
             ->orderBy('nama')
             ->get();
@@ -65,6 +68,7 @@ class StafController extends Controller
         $validated = $request->validated();
 
         $staf = User::query()->create([
+            'toko_id' => (int) $request->user()->toko_id,
             'nama' => $validated['nama'],
             'email' => $validated['email'],
             'password' => $validated['password'],
@@ -82,6 +86,7 @@ class StafController extends Controller
                 'email' => $staf->email,
                 'role' => $staf->role,
                 'is_active' => $staf->is_active,
+                'toko_id' => $staf->toko_id,
             ],
             201,
             [],
@@ -127,6 +132,7 @@ class StafController extends Controller
                 'id' => $user->id,
                 'nama' => $user->nama,
                 'is_active' => $user->is_active,
+                'toko_id' => $user->toko_id,
             ],
             200,
             [],

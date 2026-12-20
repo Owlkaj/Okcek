@@ -24,7 +24,7 @@ class DasborController extends Controller
         Gate::authorize('viewAny', Produk::class);
 
         $q = $this->resolveSearch($request);
-        $dasborData = $prediksiStokService->dasborData();
+        $dasborData = $prediksiStokService->dasborData((int) $request->user()->toko_id);
         $produkOptions = $dasborData['produkOptions'];
 
         $prediksiList = $dasborData['prediksiList'];

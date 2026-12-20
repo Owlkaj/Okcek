@@ -29,9 +29,11 @@ class ProdukController extends Controller
         $validated = $request->validated();
         $stokAwal = (int) ($validated['stok_awal'] ?? 0);
         $userId = $request->user()->id;
+        $tokoId = (int) $request->user()->toko_id;
 
-        $produk = DB::transaction(function () use ($validated, $stokAwal, $userId): Produk {
+        $produk = DB::transaction(function () use ($validated, $stokAwal, $userId, $tokoId): Produk {
             $produk = Produk::query()->create([
+                'toko_id' => $tokoId,
                 'nama' => $validated['nama'],
                 'satuan' => $validated['satuan'],
                 'stok_saat_ini' => $stokAwal,
@@ -42,6 +44,7 @@ class ProdukController extends Controller
 
             if ($stokAwal > 0) {
                 TransaksiStok::query()->create([
+                    'toko_id' => $tokoId,
                     'produk_id' => $produk->id,
                     'user_id' => $userId,
                     'tipe' => TransaksiStok::TIPE_MASUK,

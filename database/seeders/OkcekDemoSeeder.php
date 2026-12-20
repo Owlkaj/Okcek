@@ -6,6 +6,7 @@ use App\Models\Kategori;
 use App\Models\LogTransaksi;
 use App\Models\Produk;
 use App\Models\Supplier;
+use App\Models\Toko;
 use App\Models\TransaksiStok;
 use App\Models\User;
 use App\Services\StokTransaksiService;
@@ -25,9 +26,13 @@ class OkcekDemoSeeder extends Seeder
         $today = now('Asia/Jakarta')->startOfDay();
 
         DB::transaction(function () use ($stokTransaksiService, $today): void {
+            $toko = Toko::query()->firstOrCreate(['nama' => 'Toko Sinar Berkah']);
+            $tokoId = (int) $toko->id;
+
             $pemilik = User::query()->updateOrCreate(
                 ['email' => 'pemilik.demo@okcek.local'],
                 [
+                    'toko_id' => $tokoId,
                     'nama' => 'Sari Rahmawati',
                     'password' => Hash::make('password123'),
                     'role' => User::ROLE_PEMILIK,
@@ -38,6 +43,7 @@ class OkcekDemoSeeder extends Seeder
             $stafAktif = User::query()->updateOrCreate(
                 ['email' => 'staf.demo@okcek.local'],
                 [
+                    'toko_id' => $tokoId,
                     'nama' => 'Raka Pratama',
                     'password' => Hash::make('password123'),
                     'role' => User::ROLE_STAF,
@@ -48,6 +54,7 @@ class OkcekDemoSeeder extends Seeder
             $stafNonaktif = User::query()->updateOrCreate(
                 ['email' => 'dina.demo@okcek.local'],
                 [
+                    'toko_id' => $tokoId,
                     'nama' => 'Dina Lestari',
                     'password' => Hash::make('password123'),
                     'role' => User::ROLE_STAF,
@@ -55,21 +62,21 @@ class OkcekDemoSeeder extends Seeder
                 ]
             );
 
-            $kategoriDokumen = Kategori::query()->firstOrCreate(['nama' => 'Dokumen']);
-            $kategoriKertas = Kategori::query()->firstOrCreate(['nama' => 'Kertas']);
-            $kategoriAlatTulis = Kategori::query()->firstOrCreate(['nama' => 'Alat Tulis']);
-            $kategoriKemasan = Kategori::query()->firstOrCreate(['nama' => 'Kemasan']);
+            $kategoriDokumen = Kategori::query()->firstOrCreate(['toko_id' => $tokoId, 'nama' => 'Dokumen']);
+            $kategoriKertas = Kategori::query()->firstOrCreate(['toko_id' => $tokoId, 'nama' => 'Kertas']);
+            $kategoriAlatTulis = Kategori::query()->firstOrCreate(['toko_id' => $tokoId, 'nama' => 'Alat Tulis']);
+            $kategoriKemasan = Kategori::query()->firstOrCreate(['toko_id' => $tokoId, 'nama' => 'Kemasan']);
 
             $agenPos = Supplier::query()->updateOrCreate(
-                ['nama' => 'Agen Pos'],
+                ['toko_id' => $tokoId, 'nama' => 'Agen Pos'],
                 ['kontak' => '0812-7100-1001']
             );
             $cvKertas = Supplier::query()->updateOrCreate(
-                ['nama' => 'CV Kertas Mandiri'],
+                ['toko_id' => $tokoId, 'nama' => 'CV Kertas Mandiri'],
                 ['kontak' => '0813-7200-2002']
             );
             $udSinar = Supplier::query()->updateOrCreate(
-                ['nama' => 'UD Sinar ATK'],
+                ['toko_id' => $tokoId, 'nama' => 'UD Sinar ATK'],
                 ['kontak' => '0852-7300-3003']
             );
 
@@ -160,7 +167,7 @@ class OkcekDemoSeeder extends Seeder
             $produkMap = [];
             foreach ($definitions as $def) {
                 $produk = Produk::query()->updateOrCreate(
-                    ['nama' => $def['nama']],
+                    ['toko_id' => $tokoId, 'nama' => $def['nama']],
                     [
                         'satuan' => $def['satuan'],
                         'stok_saat_ini' => 0,
@@ -204,7 +211,7 @@ class OkcekDemoSeeder extends Seeder
             $txKoreksiModel = TransaksiStok::query()->findOrFail($txKoreksiData['transaksi_id']);
             $stokTransaksiService->koreksiTransaksi(
                 $txKoreksiModel,
-                (int) $pemilik->id,
+                $pemilik,
                 10,
                 'Penjualan grosir kantor',
                 'Penyesuaian nota penjualan grosir'
@@ -239,7 +246,7 @@ class OkcekDemoSeeder extends Seeder
             $txHapusModel = TransaksiStok::query()->findOrFail($txHapusData['transaksi_id']);
             $stokTransaksiService->hapusTransaksi(
                 $txHapusModel,
-                (int) $pemilik->id,
+                $pemilik,
                 'Transaksi ganda dari shift pagi'
             );
 
@@ -266,7 +273,7 @@ class OkcekDemoSeeder extends Seeder
     ): array {
         return $service->catatTransaksi(
             produkId: (int) $produk->id,
-            userId: (int) $user->id,
+            actor: $user,
             tipe: TransaksiStok::TIPE_MASUK,
             jumlah: $jumlah,
             tanggal: $tanggal->toDateString(),
@@ -289,7 +296,7 @@ class OkcekDemoSeeder extends Seeder
     ): array {
         return $service->catatTransaksi(
             produkId: (int) $produk->id,
-            userId: (int) $user->id,
+            actor: $user,
             tipe: TransaksiStok::TIPE_KELUAR,
             jumlah: $jumlah,
             tanggal: $tanggal->toDateString(),

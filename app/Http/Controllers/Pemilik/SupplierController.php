@@ -27,6 +27,7 @@ class SupplierController extends Controller
         $validated = $request->validated();
 
         $supplier = Supplier::query()->create([
+            'toko_id' => (int) $request->user()->toko_id,
             'nama' => $validated['nama'],
             'kontak' => ($validated['kontak'] ?? '') !== '' ? $validated['kontak'] : null,
         ]);

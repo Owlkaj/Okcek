@@ -47,8 +47,15 @@ class StoreTransaksiStokRequest extends FormRequest
      */
     public function rules(): array
     {
+        $tokoId = (int) ($this->user()?->toko_id ?? 0);
+
         return [
-            'produk_id' => ['required', 'integer', 'min:1', 'exists:produk,id'],
+            'produk_id' => [
+                'required',
+                'integer',
+                'min:1',
+                Rule::exists('produk', 'id')->where(fn ($query) => $query->where('toko_id', $tokoId)),
+            ],
             'tipe' => ['required', 'string', Rule::in([TransaksiStok::TIPE_MASUK, TransaksiStok::TIPE_KELUAR])],
             'jumlah' => ['required', 'integer', 'min:1', 'max:2147483647'],
             'tanggal' => ['nullable', 'string', 'date'],
@@ -67,7 +74,7 @@ class StoreTransaksiStokRequest extends FormRequest
             'produk_id.required' => 'Produk wajib dipilih.',
             'produk_id.integer' => 'Produk yang dipilih tidak valid.',
             'produk_id.min' => 'Produk yang dipilih tidak valid.',
-            'produk_id.exists' => 'Produk yang dipilih tidak ditemukan.',
+            'produk_id.exists' => 'Produk yang dipilih tidak ditemukan pada toko Anda.',
             'tipe.required' => 'Jenis transaksi wajib dipilih.',
             'tipe.string' => 'Jenis transaksi harus berupa masuk atau keluar.',
             'tipe.in' => 'Jenis transaksi harus berupa masuk atau keluar.',

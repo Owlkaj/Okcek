@@ -24,7 +24,10 @@ class KategoriController extends Controller
     {
         Gate::authorize('create', Kategori::class);
 
-        $kategori = Kategori::query()->create($request->validated());
+        $kategori = Kategori::query()->create([
+            'toko_id' => (int) $request->user()->toko_id,
+            'nama' => (string) $request->validated('nama'),
+        ]);
 
         return $this->respondSuccess(
             $request,

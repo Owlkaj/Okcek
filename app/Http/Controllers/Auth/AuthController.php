@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Models\Toko;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -61,15 +63,32 @@ class AuthController extends Controller
     {
         $validated = $request->validated();
 
-        // Pendaftaran publik selalu menetapkan peran Pemilik Toko aktif;
-        // field role maupun is_active dari payload pengguna diabaikan sepenuhnya.
-        $user = User::query()->create([
-            'nama' => trim((string) $validated['nama']),
-            'email' => mb_strtolower(trim((string) $validated['email'])),
-            'password' => Hash::make((string) $validated['password']),
-            'role' => User::ROLE_PEMILIK,
-            'is_active' => true,
-        ]);
+        // Setiap pendaftaran publik membuat toko baru; peran dan status akun
+        // selalu dipaksa server menjadi Pemilik Toko aktif.
+        [$user, $toko] = DB::transaction(function () use ($validated): array {
+            $namaToko = trim((string) ($validated['nama_toko'] ?? ''));
+
+            if ($namaToko === '') {
+                $namaToko = 'Toko '.trim((string) $validated['nama']);
+            }
+
+            $namaToko = mb_substr($namaToko, 0, 120);
+
+            $toko = Toko::query()->create([
+                'nama' => $namaToko,
+            ]);
+
+            $user = User::query()->create([
+                'toko_id' => $toko->id,
+                'nama' => trim((string) $validated['nama']),
+                'email' => mb_strtolower(trim((string) $validated['email'])),
+                'password' => Hash::make((string) $validated['password']),
+                'role' => User::ROLE_PEMILIK,
+                'is_active' => true,
+            ]);
+
+            return [$user, $toko];
+        });
 
         Auth::login($user);
         $request->session()->regenerate();
@@ -88,6 +107,12 @@ class AuthController extends Controller
                         'email' => $user->email,
                         'role' => $user->role,
                         'is_active' => $user->is_active,
+                        'toko_id' => $toko->id,
+                        'nama_toko' => $toko->nama,
+                    ],
+                    'toko' => [
+                        'id' => $toko->id,
+                        'nama' => $toko->nama,
                     ],
                     'redirect_to' => $targetUrl,
                 ],
@@ -134,6 +159,12 @@ class AuthController extends Controller
                         'nama' => $user->nama,
                         'email' => $user->email,
                         'role' => $user->role,
+                        'toko_id' => $user->toko_id,
+                        'nama_toko' => $user->namaToko(),
+                    ],
+                    'toko' => [
+                        'id' => (int) $user->toko_id,
+                        'nama' => $user->namaToko(),
                     ],
                     'redirect_to' => $targetUrl,
                 ],

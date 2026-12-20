@@ -4,6 +4,7 @@ namespace App\Http\Requests\Pemilik;
 
 use App\Models\Kategori;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreKategoriRequest extends FormRequest
 {
@@ -23,14 +24,21 @@ class StoreKategoriRequest extends FormRequest
     }
 
     /**
-     * Aturan validasi tambah kategori (FR-03).
+     * Aturan validasi tambah kategori; nama unik per toko (FR-03).
      *
-     * @return array<string, array<int, string>>
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
+        $tokoId = (int) ($this->user()?->toko_id ?? 0);
+
         return [
-            'nama' => ['required', 'string', 'max:100', 'unique:kategori,nama'],
+            'nama' => [
+                'required',
+                'string',
+                'max:100',
+                Rule::unique('kategori', 'nama')->where(fn ($query) => $query->where('toko_id', $tokoId)),
+            ],
         ];
     }
 
@@ -42,7 +50,7 @@ class StoreKategoriRequest extends FormRequest
         return [
             'nama.required' => 'Nama kategori wajib diisi.',
             'nama.max' => 'Nama kategori maksimal 100 karakter.',
-            'nama.unique' => 'Nama kategori sudah terdaftar.',
+            'nama.unique' => 'Nama kategori sudah terdaftar pada toko Anda.',
         ];
     }
 }

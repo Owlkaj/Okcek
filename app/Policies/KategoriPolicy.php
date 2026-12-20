@@ -24,18 +24,20 @@ class KategoriPolicy
     }
 
     /**
-     * Hanya Pemilik Toko yang dapat mengubah kategori (FR-03).
+     * Hanya Pemilik Toko pemilik kategori tersebut yang dapat mengubahnya (FR-03).
      */
     public function update(User $user, Kategori $kategori): bool
     {
-        return $user->isPemilik();
+        return $user->isPemilik()
+            && (int) $user->toko_id === (int) $kategori->toko_id;
     }
 
     /**
-     * Hanya Pemilik Toko yang dapat menghapus kategori (FR-03).
+     * Hanya Pemilik Toko pemilik kategori tersebut yang dapat menghapusnya (FR-03).
      */
     public function delete(User $user, Kategori $kategori): bool
     {
-        return $user->isPemilik();
+        return $user->isPemilik()
+            && (int) $user->toko_id === (int) $kategori->toko_id;
     }
 }
