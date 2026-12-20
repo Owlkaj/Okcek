@@ -191,7 +191,10 @@ class MultiTokoMigrationTest extends TestCase
         ]);
 
         $migration = require database_path('migrations/2026_12_20_000001_add_multi_toko_support.php');
+        $indexMigration = require database_path('migrations/2026_12_20_000002_add_dasbor_performance_indexes.php');
 
+        // Rollback nyata berjalan mundur per batch: index tambahan dilepas lebih dulu.
+        $indexMigration->down();
         $migration->down();
 
         $this->assertFalse(Schema::hasTable('toko'));
@@ -239,6 +242,7 @@ class MultiTokoMigrationTest extends TestCase
 
         // Migrasi up kembali berhasil dan mem-backfill seluruh baris ke Toko Utama.
         $migration->up();
+        $indexMigration->up();
 
         $this->assertTrue(Schema::hasTable('toko'));
         $tokoUtama = DB::table('toko')->where('nama', 'Toko Utama')->first();

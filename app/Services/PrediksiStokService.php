@@ -37,6 +37,8 @@ class PrediksiStokService
             'dailyTotals' => $dailyTotals,
             'windowStart' => $windowStart,
             'produkOptions' => $produkOptions,
+            'totalKategori' => $totalKategori,
+            'totalSupplier' => $totalSupplier,
         ] = $this->evaluateAll($tokoId, self::DEFAULT_HARI);
 
         $daftarBelanja = $this->buildDaftarBelanjaFromItems($prediksiList, self::DEFAULT_HARI);
@@ -92,8 +94,8 @@ class PrediksiStokService
         return [
             'kpi' => [
                 'total_produk_aktif' => count($prediksiList),
-                'total_kategori' => Kategori::query()->untukToko($tokoId)->count(),
-                'total_supplier' => Supplier::query()->untukToko($tokoId)->count(),
+                'total_kategori' => $totalKategori,
+                'total_supplier' => $totalSupplier,
                 'jumlah_di_bawah_minimum' => $jumlahDiBawahMinimum,
                 'jumlah_habis_segera' => $jumlahKritis + $jumlahWaspada,
                 'jumlah_kritis' => $jumlahKritis,
@@ -196,7 +198,9 @@ class PrediksiStokService
      *     outlierDates: array<string, true>,
      *     dailyTotals: array<string, int>,
      *     windowStart: Carbon,
-     *     produkOptions: list<array{id: int, nama: string, satuan: string, stok_saat_ini: int}>
+     *     produkOptions: list<array{id: int, nama: string, satuan: string, stok_saat_ini: int}>,
+     *     totalKategori: int,
+     *     totalSupplier: int
      * }
      */
     private function evaluateAll(int $tokoId, int $hari): array
@@ -206,11 +210,33 @@ class PrediksiStokService
         $windowStart = $today->copy()->subDays(self::WINDOW_HARI - 1);
         $windowStartStr = $windowStart->toDateString();
 
+        // Ambil master kategori & pemasok sekali saja, lalu pakai juga sebagai
+        // sumber KPI count sehingga tidak ada query COUNT dan eager-load terpisah.
+        $kategoriList = Kategori::query()
+            ->untukToko($tokoId)
+            ->get(['id', 'nama'])
+            ->keyBy('id');
+
+        $supplierList = Supplier::query()
+            ->untukToko($tokoId)
+            ->get(['id', 'nama', 'kontak'])
+            ->keyBy('id');
+
         $produkList = Produk::query()
             ->untukToko($tokoId)
-            ->with(['kategori:id,nama', 'supplier:id,nama,kontak'])
             ->orderBy('nama')
             ->get();
+
+        foreach ($produkList as $produk) {
+            $produk->setRelation(
+                'kategori',
+                $produk->kategori_id !== null ? $kategoriList->get((int) $produk->kategori_id) : null
+            );
+            $produk->setRelation(
+                'supplier',
+                $produk->supplier_id !== null ? $supplierList->get((int) $produk->supplier_id) : null
+            );
+        }
 
         $produkOptions = $produkList
             ->map(fn (Produk $produk): array => [
@@ -280,6 +306,8 @@ class PrediksiStokService
             'dailyTotals' => $dailyTotals,
             'windowStart' => $windowStart,
             'produkOptions' => $produkOptions,
+            'totalKategori' => $kategoriList->count(),
+            'totalSupplier' => $supplierList->count(),
         ];
     }
 
