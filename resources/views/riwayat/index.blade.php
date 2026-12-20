@@ -432,8 +432,7 @@
                     >
                         {{-- Header Gelap dengan Overlay Tipis agar Pola Kubus <= 0.14 dan Teks #EAFED6 Kontras Sempurna --}}
                         <div
-                            class="relative overflow-hidden bg-[#0B1405] bg-cover bg-center px-5 py-4 text-[#EAFED6]"
-                            style="background-image: url('{{ asset('assets/backgrounds/bg-dark-header.png') }}');"
+                            class="okcek-bg-dark-header relative overflow-hidden bg-[#0B1405] bg-cover bg-center px-5 py-4 text-[#EAFED6]"
                         >
                             <div class="pointer-events-none absolute inset-0 bg-[#0B1405]/55" aria-hidden="true"></div>
                             <div class="relative z-10 space-y-1">

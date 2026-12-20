@@ -1,8 +1,5 @@
 import Lenis from 'lenis';
 import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-gsap.registerPlugin(ScrollTrigger);
 
 let lenisInstance = null;
 let tickerCallback = null;
@@ -23,8 +20,6 @@ export function initLenisScroll() {
     syncTouch: false,
     autoRaf: false,
   });
-
-  lenisInstance.on('scroll', ScrollTrigger.update);
 
   tickerCallback = (time) => {
     lenisInstance?.raf(time * 1000);
@@ -129,21 +124,30 @@ export function initGsapAnimations() {
       );
     }
 
-    // 4. Scroll reveal sekali pakai (once: true) untuk daftar panjang & riwayat
-    gsap.utils.toArray('[data-gsap="reveal"]').forEach((section) => {
-      gsap.from(section, {
-        opacity: 0,
-        y: 12,
-        duration: 0.22,
-        ease: 'power2.out',
-        clearProps: 'transform,opacity',
-        scrollTrigger: {
-          trigger: section,
-          start: 'top 90%',
-          once: true,
+    // 4. Scroll reveal sekali pakai untuk daftar panjang & riwayat
+    // IntersectionObserver menggantikan ScrollTrigger agar tidak ada layout read sinkron saat init.
+    if ('IntersectionObserver' in window) {
+      const revealObserver = new IntersectionObserver(
+        (entries, observer) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            observer.unobserve(entry.target);
+            gsap.from(entry.target, {
+              opacity: 0,
+              y: 12,
+              duration: 0.22,
+              ease: 'power2.out',
+              clearProps: 'transform,opacity',
+            });
+          });
         },
+        { rootMargin: '0px 0px -10% 0px', threshold: 0 }
+      );
+
+      gsap.utils.toArray('[data-gsap="reveal"]').forEach((section) => {
+        revealObserver.observe(section);
       });
-    });
+    }
 
     // 5. Transisi kartu pemasok daftar belanja (03)
     replayShoppingListTransition();
@@ -298,5 +302,4 @@ export function replayShoppingListTransition(containerSelector = '[data-gsap="sh
       clearProps: 'transform,opacity',
     }
   );
-  ScrollTrigger.refresh();
 }

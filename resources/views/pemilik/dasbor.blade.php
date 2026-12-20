@@ -151,8 +151,7 @@
             {{-- KPI 4: Perlu Belanja Minggu Ini (Kartu Gelap bg-dark-header) --}}
             <article
                 data-gsap="kpi-card"
-                class="relative overflow-hidden rounded-2xl border border-[#1F3D0D] bg-[#0B1405] bg-cover bg-center p-4 sm:p-5 space-y-1.5 text-[#EAFED6]"
-                style="background-image: url('{{ asset('assets/backgrounds/bg-dark-header.png') }}');"
+                class="okcek-bg-dark-header relative overflow-hidden rounded-2xl border border-[#1F3D0D] bg-[#0B1405] bg-cover bg-center p-4 sm:p-5 space-y-1.5 text-[#EAFED6]"
             >
                 <div class="pointer-events-none absolute inset-0 bg-[#0B1405]/35" aria-hidden="true"></div>
                 <div class="relative z-10 space-y-1.5">

@@ -24,8 +24,7 @@
         {{-- Panel Kiri Gelap (Brand & Manfaat untuk Pemilik Toko) --}}
         <section
             data-gsap="login-hero"
-            class="okcek-dark-surface relative flex flex-col justify-between bg-[#0B1405] bg-cover bg-center px-6 py-8 text-[#EAFED6] sm:px-10 sm:py-10 lg:col-span-5 lg:px-12 lg:py-12"
-            style="background-image: url('{{ asset('assets/backgrounds/bg-dark-hero.png') }}');"
+            class="okcek-bg-dark-hero okcek-dark-surface relative flex flex-col justify-between bg-[#0B1405] bg-cover bg-center px-6 py-8 text-[#EAFED6] sm:px-10 sm:py-10 lg:col-span-5 lg:px-12 lg:py-12"
         >
             <div class="space-y-8">
                 <x-okcek-logo variant="dark" size="login" />

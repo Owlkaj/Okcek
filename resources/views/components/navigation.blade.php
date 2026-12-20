@@ -52,8 +52,7 @@
 <aside
     aria-label="Navigasi utama"
     data-lenis-prevent
-    class="okcek-dark-surface okcek-no-print hidden lg:flex lg:w-[248px] lg:shrink-0 lg:flex-col lg:justify-between lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto bg-[#0B1405] bg-cover bg-center border-r border-[#4A7C0E]/25 px-5 py-6 text-[#EAFED6]"
-    style="background-image: url('{{ asset('assets/backgrounds/bg-dark-sidebar.png') }}');"
+    class="okcek-bg-dark-sidebar okcek-dark-surface okcek-no-print hidden lg:flex lg:w-[248px] lg:shrink-0 lg:flex-col lg:justify-between lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto bg-[#0B1405] bg-cover bg-center border-r border-[#4A7C0E]/25 px-5 py-6 text-[#EAFED6]"
 >
     <div class="space-y-6">
         {{-- Logo + Peran (tanpa pill box) --}}
@@ -143,8 +142,7 @@
 
 {{-- 2. HEADER MOBILE & TABLET (< 1024px, tap target >= 44x44px) --}}
 <header
-    class="okcek-dark-surface okcek-no-print sticky top-0 z-30 flex items-center justify-between bg-[#0B1405] bg-cover bg-center px-4 py-3 text-[#EAFED6] lg:hidden"
-    style="background-image: url('{{ asset('assets/backgrounds/bg-dark-header.png') }}');"
+    class="okcek-bg-dark-header okcek-dark-surface okcek-no-print sticky top-0 z-30 flex items-center justify-between bg-[#0B1405] bg-cover bg-center px-4 py-3 text-[#EAFED6] lg:hidden"
 >
     <div class="flex items-center gap-3">
         {{-- Tombol Menu Drawer Khusus Tablet (640px-1023px) --}}

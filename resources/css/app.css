@@ -1,7 +1,7 @@
-@import "@fontsource/poppins/400.css";
-@import "@fontsource/poppins/500.css";
-@import "@fontsource/poppins/600.css";
-@import "@fontsource/poppins/700.css";
+@import "@fontsource/poppins/latin-400.css";
+@import "@fontsource/poppins/latin-500.css";
+@import "@fontsource/poppins/latin-600.css";
+@import "@fontsource/poppins/latin-700.css";
 @import "lenis/dist/lenis.css";
 
 @import "tailwindcss";
@@ -42,10 +42,22 @@
   font-variant-numeric: tabular-nums;
 }
 
+.okcek-bg-dark-header {
+  background-image: url('../images/backgrounds/bg-dark-header.webp');
+}
+
+.okcek-bg-dark-sidebar {
+  background-image: url('../images/backgrounds/bg-dark-sidebar.webp');
+}
+
+.okcek-bg-dark-hero {
+  background-image: url('../images/backgrounds/bg-dark-hero.webp');
+}
+
 .okcek-surface-light {
   background-color: var(--okcek-white);
   background-image:
-    url('/assets/backgrounds/bg-light-mobile.svg'),
+    url('../images/backgrounds/bg-light-mobile.svg'),
     linear-gradient(rgba(11, 20, 5, 0.10), rgba(11, 20, 5, 0.12)),
     linear-gradient(rgba(31, 61, 13, 0.06), rgba(31, 61, 13, 0.08)),
     linear-gradient(rgba(234, 254, 214, 0.55), rgba(234, 254, 214, 0.55));
@@ -56,7 +68,7 @@
 @media (min-width: 640px) {
   .okcek-surface-light {
     background-image:
-      url('/assets/backgrounds/bg-light-canvas.svg'),
+      url('../images/backgrounds/bg-light-canvas.svg'),
       linear-gradient(rgba(11, 20, 5, 0.10), rgba(11, 20, 5, 0.12)),
       linear-gradient(rgba(31, 61, 13, 0.06), rgba(31, 61, 13, 0.08)),
       linear-gradient(rgba(234, 254, 214, 0.55), rgba(234, 254, 214, 0.55));
