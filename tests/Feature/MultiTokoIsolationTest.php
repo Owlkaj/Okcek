@@ -10,6 +10,7 @@ use App\Models\Toko;
 use App\Models\TransaksiStok;
 use App\Models\User;
 use App\Services\StokTransaksiService;
+use Database\Seeders\OkcekDemoSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -617,6 +618,226 @@ class MultiTokoIsolationTest extends TestCase
             'id' => $pemilikB->id,
             'toko_id' => $tokoB->id,
         ]);
+    }
+
+    public function test_pencarian_q_dan_riwayat_tanpa_filter_produk_terisolasi_antar_toko(): void
+    {
+        $tokoA = $this->buatToko('Toko A');
+        $tokoB = $this->buatToko('Toko B');
+        $pemilikA = $this->buatPemilik($tokoA);
+        $pemilikB = $this->buatPemilik($tokoB);
+        $stafA = $this->buatStaf($tokoA);
+        $stafB = $this->buatStaf($tokoB);
+
+        $kategoriA = Kategori::factory()->untukToko($tokoA)->create(['nama' => 'Kategori Sama']);
+        $kategoriB = Kategori::factory()->untukToko($tokoB)->create(['nama' => 'Kategori Sama']);
+        $supplierA = Supplier::factory()->untukToko($tokoA)->create(['nama' => 'Supplier Sama', 'kontak' => '0811']);
+        $supplierB = Supplier::factory()->untukToko($tokoB)->create(['nama' => 'Supplier Sama', 'kontak' => '0822']);
+
+        $produkA = $this->buatProduk($tokoA, $kategoriA, $supplierA, [
+            'nama' => 'Pulpen A',
+            'stok_saat_ini' => 5,
+            'stok_minimum' => 10,
+        ]);
+        $produkB = $this->buatProduk($tokoB, $kategoriB, $supplierB, [
+            'nama' => 'Pulpen B',
+            'stok_saat_ini' => 3,
+            'stok_minimum' => 10,
+        ]);
+
+        $transaksiA = TransaksiStok::factory()->untukToko($tokoA)->create([
+            'produk_id' => $produkA->id,
+            'user_id' => $stafA->id,
+            'tipe' => TransaksiStok::TIPE_MASUK,
+            'jumlah' => 5,
+            'tanggal' => now('Asia/Jakarta')->toDateString(),
+        ]);
+        $transaksiB = TransaksiStok::factory()->untukToko($tokoB)->create([
+            'produk_id' => $produkB->id,
+            'user_id' => $stafB->id,
+            'tipe' => TransaksiStok::TIPE_MASUK,
+            'jumlah' => 3,
+            'tanggal' => now('Asia/Jakarta')->toDateString(),
+        ]);
+
+        LogTransaksi::query()->create([
+            'toko_id' => $tokoA->id,
+            'transaksi_id' => $transaksiA->id,
+            'produk_id' => $produkA->id,
+            'user_id' => $pemilikA->id,
+            'aksi' => LogTransaksi::AKSI_KOREKSI,
+            'data_sebelum' => ['jumlah' => 4],
+            'data_sesudah' => ['jumlah' => 5],
+            'alasan' => 'Audit toko A',
+        ]);
+
+        // Pencarian master data dengan kata kunci yang sama hanya mengembalikan milik toko sendiri.
+        $this->actingAs($pemilikA)
+            ->getJson('/pemilik/master-data?q=Pulpen')
+            ->assertOk()
+            ->assertJsonPath('data.counts', ['produk' => 1, 'kategori' => 1, 'supplier' => 1])
+            ->assertJsonCount(1, 'data.produkList')
+            ->assertJsonPath('data.produkList.0.nama', 'Pulpen A')
+            ->assertJsonCount(0, 'data.kategoriList')
+            ->assertJsonCount(0, 'data.supplierList');
+
+        $this->actingAs($pemilikA)
+            ->getJson('/pemilik/master-data?q=Sama')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.produkList')
+            ->assertJsonPath('data.produkList.0.nama', 'Pulpen A')
+            ->assertJsonCount(1, 'data.kategoriList')
+            ->assertJsonPath('data.kategoriList.0.id', (int) $kategoriA->id)
+            ->assertJsonPath('data.kategoriList.0.produk_count', 1)
+            ->assertJsonCount(1, 'data.supplierList')
+            ->assertJsonPath('data.supplierList.0.id', (int) $supplierA->id)
+            ->assertJsonPath('data.supplierList.0.produk_count', 1);
+
+        $this->actingAs($pemilikB)
+            ->getJson('/pemilik/master-data?q=Pulpen')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.produkList')
+            ->assertJsonPath('data.produkList.0.nama', 'Pulpen B');
+
+        $this->actingAs($pemilikB)
+            ->getJson('/pemilik/master-data?q=Sama')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.produkList')
+            ->assertJsonPath('data.produkList.0.nama', 'Pulpen B')
+            ->assertJsonCount(1, 'data.kategoriList')
+            ->assertJsonPath('data.kategoriList.0.id', (int) $kategoriB->id)
+            ->assertJsonCount(1, 'data.supplierList')
+            ->assertJsonPath('data.supplierList.0.id', (int) $supplierB->id);
+
+        // Pencarian stok tidak membocorkan produk maupun kategori toko lain.
+        $this->actingAs($stafA)
+            ->getJson('/stok?q=Pulpen')
+            ->assertOk()
+            ->assertJsonPath('data.total_produk', 1)
+            ->assertJsonCount(1, 'data.produkList')
+            ->assertJsonPath('data.produkList.0.nama', 'Pulpen A')
+            ->assertJsonCount(1, 'data.kategoriList')
+            ->assertJsonPath('data.kategoriList.0.id', (int) $kategoriA->id)
+            ->assertJsonPath('data.kategoriList.0.jumlah_produk', 1);
+
+        $this->actingAs($stafB)
+            ->getJson('/stok?q=Pulpen')
+            ->assertOk()
+            ->assertJsonPath('data.total_produk', 1)
+            ->assertJsonCount(1, 'data.produkList')
+            ->assertJsonPath('data.produkList.0.nama', 'Pulpen B')
+            ->assertJsonCount(1, 'data.kategoriList')
+            ->assertJsonPath('data.kategoriList.0.id', (int) $kategoriB->id)
+            ->assertJsonPath('data.kategoriList.0.jumlah_produk', 1);
+
+        // Pencarian dasbor hanya memfilter prediksi milik toko sendiri.
+        $this->actingAs($pemilikA)
+            ->getJson('/pemilik/dasbor?q=Pulpen')
+            ->assertOk()
+            ->assertJsonPath('data.q', 'Pulpen')
+            ->assertJsonCount(1, 'data.prediksiList')
+            ->assertJsonPath('data.prediksiList.0.nama', 'Pulpen A')
+            ->assertJsonCount(1, 'data.produkOptions')
+            ->assertJsonPath('data.produkOptions.0.id', (int) $produkA->id);
+
+        $this->actingAs($pemilikB)
+            ->getJson('/pemilik/dasbor?q=Pulpen')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.prediksiList')
+            ->assertJsonPath('data.prediksiList.0.nama', 'Pulpen B')
+            ->assertJsonCount(1, 'data.produkOptions')
+            ->assertJsonPath('data.produkOptions.0.id', (int) $produkB->id);
+
+        // Riwayat tanpa produk_id memilih produk dan transaksi milik toko sendiri.
+        $this->actingAs($pemilikA)
+            ->getJson('/riwayat')
+            ->assertOk()
+            ->assertJsonPath('data.produk_id', (int) $produkA->id)
+            ->assertJsonCount(1, 'data.produkList')
+            ->assertJsonPath('data.produkList.0.nama', 'Pulpen A')
+            ->assertJsonCount(1, 'data.transaksiList')
+            ->assertJsonPath('data.transaksiList.0.id', (int) $transaksiA->id)
+            ->assertJsonCount(1, 'data.logPerubahanList')
+            ->assertJsonPath('data.logPerubahanList.0.alasan', 'Audit toko A');
+
+        $this->actingAs($pemilikB)
+            ->getJson('/riwayat')
+            ->assertOk()
+            ->assertJsonPath('data.produk_id', (int) $produkB->id)
+            ->assertJsonCount(1, 'data.produkList')
+            ->assertJsonPath('data.produkList.0.nama', 'Pulpen B')
+            ->assertJsonCount(1, 'data.transaksiList')
+            ->assertJsonPath('data.transaksiList.0.id', (int) $transaksiB->id)
+            ->assertJsonCount(0, 'data.logPerubahanList');
+
+        $this->actingAs($stafA)
+            ->getJson('/riwayat')
+            ->assertOk()
+            ->assertJsonPath('data.produk_id', (int) $produkA->id)
+            ->assertJsonCount(1, 'data.transaksiList')
+            ->assertJsonPath('data.transaksiList.0.id', (int) $transaksiA->id)
+            ->assertJsonPath('data.logPerubahanList', null);
+    }
+
+    public function test_seeder_demo_tidak_memindahkan_akun_bertoko_dan_tetap_idempoten(): void
+    {
+        $tokoLama = $this->buatToko('Toko Lama');
+
+        $pemilik = User::factory()->pemilik()->untukToko($tokoLama)->create([
+            'email' => 'pemilik.demo@okcek.local',
+            'nama' => 'Nama Lama Pemilik',
+        ]);
+        $stafAktif = User::factory()->untukToko($tokoLama)->create([
+            'email' => 'staf.demo@okcek.local',
+            'nama' => 'Nama Lama Staf',
+        ]);
+        $stafNonaktif = User::factory()->nonaktif()->untukToko($tokoLama)->create([
+            'email' => 'dina.demo@okcek.local',
+            'nama' => 'Nama Lama Dina',
+        ]);
+
+        $this->seed(OkcekDemoSeeder::class);
+
+        // Akun demo lama tidak berpindah toko dan Toko Sinar Berkah tidak dibuat.
+        $this->assertSame((int) $tokoLama->id, (int) $pemilik->fresh()->toko_id);
+        $this->assertSame((int) $tokoLama->id, (int) $stafAktif->fresh()->toko_id);
+        $this->assertSame((int) $tokoLama->id, (int) $stafNonaktif->fresh()->toko_id);
+        $this->assertSame('Toko Lama', $pemilik->fresh()->toko->nama);
+        $this->assertSame(0, Toko::query()->where('nama', 'Toko Sinar Berkah')->count());
+        $this->assertSame(1, Toko::query()->count());
+
+        // Seluruh data hasil seed konsisten berada di toko aktif yang sama.
+        $this->assertSame(4, Kategori::query()->untukToko($tokoLama->id)->count());
+        $this->assertSame(3, Supplier::query()->untukToko($tokoLama->id)->count());
+        $this->assertSame(10, Produk::query()->untukToko($tokoLama->id)->count());
+        $this->assertGreaterThan(0, TransaksiStok::query()->untukToko($tokoLama->id)->count());
+        $this->assertGreaterThan(0, LogTransaksi::query()->untukToko($tokoLama->id)->count());
+        $this->assertSame(0, Kategori::query()->where('toko_id', '!=', $tokoLama->id)->count());
+        $this->assertSame(0, Supplier::query()->where('toko_id', '!=', $tokoLama->id)->count());
+        $this->assertSame(0, Produk::query()->where('toko_id', '!=', $tokoLama->id)->count());
+        $this->assertSame(0, TransaksiStok::query()->where('toko_id', '!=', $tokoLama->id)->count());
+        $this->assertSame(0, LogTransaksi::query()->where('toko_id', '!=', $tokoLama->id)->count());
+        $this->assertSame(0, TransaksiStok::query()->whereHas('user', fn ($query) => $query->where('toko_id', '!=', $tokoLama->id))->count());
+
+        $produkIdsAwal = Produk::query()->untukToko($tokoLama->id)->orderBy('id')->pluck('id')->all();
+        $jumlahTransaksiAwal = TransaksiStok::query()->untukToko($tokoLama->id)->count();
+        $jumlahLogAwal = LogTransaksi::query()->untukToko($tokoLama->id)->count();
+
+        // Menjalankan seeder lagi tidak menggandakan data maupun membuat toko baru.
+        $this->seed(OkcekDemoSeeder::class);
+
+        $this->assertSame(1, Toko::query()->count());
+        $this->assertSame($produkIdsAwal, Produk::query()->untukToko($tokoLama->id)->orderBy('id')->pluck('id')->all());
+        $this->assertSame(4, Kategori::query()->untukToko($tokoLama->id)->count());
+        $this->assertSame(3, Supplier::query()->untukToko($tokoLama->id)->count());
+        $this->assertSame(10, Produk::query()->untukToko($tokoLama->id)->count());
+        $this->assertSame($jumlahTransaksiAwal, TransaksiStok::query()->untukToko($tokoLama->id)->count());
+        $this->assertSame($jumlahLogAwal, LogTransaksi::query()->untukToko($tokoLama->id)->count());
+        $this->assertSame((int) $tokoLama->id, (int) $pemilik->fresh()->toko_id);
+        $this->assertSame((int) $tokoLama->id, (int) $stafAktif->fresh()->toko_id);
+        $this->assertSame((int) $tokoLama->id, (int) $stafNonaktif->fresh()->toko_id);
+        $this->assertSame(0, TransaksiStok::query()->where('toko_id', '!=', $tokoLama->id)->count());
+        $this->assertSame(0, LogTransaksi::query()->where('toko_id', '!=', $tokoLama->id)->count());
     }
 
     private function buatToko(string $nama): Toko

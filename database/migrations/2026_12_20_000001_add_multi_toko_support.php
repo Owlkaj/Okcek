@@ -23,6 +23,11 @@ return new class extends Migration
     ];
 
     /**
+     * Panjang maksimum kolom `kategori.nama` pada skema lama (string 255).
+     */
+    private const MAX_NAMA_KATEGORI = 255;
+
+    /**
      * Menambahkan dukungan multi-toko tanpa mengubah migrasi lama.
      *
      * Seluruh langkah bersifat additive: tabel `toko` dibuat lebih dulu, kolom
@@ -61,24 +66,127 @@ return new class extends Migration
     }
 
     /**
-     * Mengembalikan skema ke kondisi single-tenant.
+     * Mengembalikan skema ke kondisi single-tenant dengan aman.
+     *
+     * Nama kategori yang sama di toko berbeda dirapikan lebih dulu sebelum unique
+     * global `nama` dipasang kembali, lalu seluruh operasi dijalankan dalam satu
+     * transaksi agar kegagalan tidak meninggalkan skema separuh jalan.
      */
     public function down(): void
     {
-        Schema::table('kategori', function (Blueprint $table): void {
-            $table->dropUnique('kategori_toko_id_nama_unique');
-            $table->unique('nama');
-        });
+        $this->jalankanRollbackAman(function (): void {
+            $this->rapikanNamaKategoriGanda();
 
-        foreach (self::TABEL_BERTOKO as $tabel) {
-            Schema::table($tabel, function (Blueprint $table): void {
-                $table->dropForeign(['toko_id']);
-                $table->dropIndex(['toko_id']);
-                $table->dropColumn('toko_id');
+            Schema::table('kategori', function (Blueprint $table): void {
+                $table->dropUnique('kategori_toko_id_nama_unique');
+                $table->unique('nama');
             });
+
+            foreach (self::TABEL_BERTOKO as $tabel) {
+                Schema::table($tabel, function (Blueprint $table): void {
+                    $table->dropForeign(['toko_id']);
+                    $table->dropIndex(['toko_id']);
+                    $table->dropColumn('toko_id');
+                });
+            }
+
+            Schema::dropIfExists('toko');
+        });
+    }
+
+    /**
+     * Menjalankan rollback secara atomik di PostgreSQL maupun SQLite.
+     *
+     * SQLite tidak mengizinkan perubahan pragma foreign_keys di dalam transaksi,
+     * sehingga constraint dimatikan sesaat sebelum transaksi dimulai lalu
+     * dikembalikan pada kondisi semula setelah transaksi selesai.
+     */
+    private function jalankanRollbackAman(callable $operasi): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            DB::transaction($operasi);
+
+            return;
         }
 
-        Schema::dropIfExists('toko');
+        $foreignKeysAktif = (int) (DB::selectOne('PRAGMA foreign_keys')->foreign_keys ?? 0);
+        $bisaAturPragma = DB::transactionLevel() === 0;
+
+        if ($bisaAturPragma) {
+            DB::statement('PRAGMA foreign_keys = OFF');
+        }
+
+        try {
+            DB::transaction($operasi);
+        } finally {
+            if ($bisaAturPragma && $foreignKeysAktif === 1) {
+                DB::statement('PRAGMA foreign_keys = ON');
+            }
+        }
+    }
+
+    /**
+     * Mengganti nama kategori kembar lintas toko agar unik secara global tanpa
+     * melampaui panjang kolom `nama`.
+     */
+    private function rapikanNamaKategoriGanda(): void
+    {
+        $daftarKategori = DB::table('kategori')
+            ->select(['id', 'toko_id', 'nama'])
+            ->orderBy('id')
+            ->get();
+
+        /** @var array<string, true> $namaTerpakai */
+        $namaTerpakai = [];
+        $duplikat = [];
+
+        foreach ($daftarKategori as $kategori) {
+            $nama = (string) $kategori->nama;
+
+            if (array_key_exists($nama, $namaTerpakai)) {
+                $duplikat[] = $kategori;
+
+                continue;
+            }
+
+            $namaTerpakai[$nama] = true;
+        }
+
+        foreach ($duplikat as $kategori) {
+            $namaBaru = $this->buatNamaKategoriUnik(
+                (string) $kategori->nama,
+                (int) $kategori->toko_id,
+                $namaTerpakai
+            );
+
+            DB::table('kategori')
+                ->where('id', $kategori->id)
+                ->update(['nama' => $namaBaru]);
+
+            $namaTerpakai[$namaBaru] = true;
+        }
+    }
+
+    /**
+     * Menyusun nama unik dengan akhiran ID toko (dan nomor urut bila perlu),
+     * memotong bagian awal secara aman terhadap batas panjang kolom.
+     *
+     * @param  array<string, true>  $namaTerpakai
+     */
+    private function buatNamaKategoriUnik(string $namaAsli, int $tokoId, array $namaTerpakai): string
+    {
+        for ($urutan = 1; ; $urutan++) {
+            $akhiran = $urutan === 1
+                ? " ({$tokoId})"
+                : " ({$tokoId}-{$urutan})";
+
+            $sisa = self::MAX_NAMA_KATEGORI - mb_strlen($akhiran);
+            $kandidat = mb_substr($namaAsli, 0, max(0, $sisa)).$akhiran;
+
+            if (! array_key_exists($kandidat, $namaTerpakai)) {
+                return $kandidat;
+            }
+        }
     }
 
     /**

@@ -26,13 +26,16 @@ class OkcekDemoSeeder extends Seeder
         $today = now('Asia/Jakarta')->startOfDay();
 
         DB::transaction(function () use ($stokTransaksiService, $today): void {
-            $toko = Toko::query()->firstOrCreate(['nama' => 'Toko Sinar Berkah']);
-            $tokoId = (int) $toko->id;
+            $tokoId = $this->tentukanTokoAktifDemo([
+                'pemilik.demo@okcek.local',
+                'staf.demo@okcek.local',
+                'dina.demo@okcek.local',
+            ]);
 
-            $pemilik = User::query()->updateOrCreate(
-                ['email' => 'pemilik.demo@okcek.local'],
+            $pemilik = $this->siapkanAkunDemo(
+                'pemilik.demo@okcek.local',
+                $tokoId,
                 [
-                    'toko_id' => $tokoId,
                     'nama' => 'Sari Rahmawati',
                     'password' => Hash::make('password123'),
                     'role' => User::ROLE_PEMILIK,
@@ -40,10 +43,10 @@ class OkcekDemoSeeder extends Seeder
                 ]
             );
 
-            $stafAktif = User::query()->updateOrCreate(
-                ['email' => 'staf.demo@okcek.local'],
+            $stafAktif = $this->siapkanAkunDemo(
+                'staf.demo@okcek.local',
+                $tokoId,
                 [
-                    'toko_id' => $tokoId,
                     'nama' => 'Raka Pratama',
                     'password' => Hash::make('password123'),
                     'role' => User::ROLE_STAF,
@@ -51,16 +54,20 @@ class OkcekDemoSeeder extends Seeder
                 ]
             );
 
-            $stafNonaktif = User::query()->updateOrCreate(
-                ['email' => 'dina.demo@okcek.local'],
+            $stafNonaktif = $this->siapkanAkunDemo(
+                'dina.demo@okcek.local',
+                $tokoId,
                 [
-                    'toko_id' => $tokoId,
                     'nama' => 'Dina Lestari',
                     'password' => Hash::make('password123'),
                     'role' => User::ROLE_STAF,
                     'is_active' => false,
                 ]
             );
+
+            // Transaksi demo hanya boleh dicatat oleh akun yang berada di toko aktif.
+            $aktorStafAktif = (int) $stafAktif->toko_id === $tokoId ? $stafAktif : $pemilik;
+            $aktorStafNonaktif = (int) $stafNonaktif->toko_id === $tokoId ? $stafNonaktif : $pemilik;
 
             $kategoriDokumen = Kategori::query()->firstOrCreate(['toko_id' => $tokoId, 'nama' => 'Dokumen']);
             $kategoriKertas = Kategori::query()->firstOrCreate(['toko_id' => $tokoId, 'nama' => 'Kertas']);
@@ -193,21 +200,21 @@ class OkcekDemoSeeder extends Seeder
             // 1. Materai 10.000: Normal + Kritis (sisa 2,0 hari, di bawah minimum, saran beli 15)
             $this->recordMasuk($stokTransaksiService, $produkMap['Materai 10.000'], $pemilik, 96, $today->copy()->subDays(35), 'Stok awal Agen Pos');
             foreach ([28, 25, 22, 19, 16, 13, 10, 7, 4, 1] as $daysAgo) {
-                $this->recordKeluar($stokTransaksiService, $produkMap['Materai 10.000'], $stafAktif, 9, $today->copy()->subDays($daysAgo), 'Penjualan loket');
+                $this->recordKeluar($stokTransaksiService, $produkMap['Materai 10.000'], $aktorStafAktif, 9, $today->copy()->subDays($daysAgo), 'Penjualan loket');
             }
 
             // 2. Amplop Coklat Folio: Normal + Waspada (sisa 5,0 hari, di bawah minimum)
             $this->recordMasuk($stokTransaksiService, $produkMap['Amplop Coklat Folio'], $pemilik, 35, $today->copy()->subDays(34), 'Kiriman Agen Pos');
             foreach ([27, 22, 17, 12, 7, 2] as $daysAgo) {
-                $this->recordKeluar($stokTransaksiService, $produkMap['Amplop Coklat Folio'], $stafAktif, 5, $today->copy()->subDays($daysAgo), 'Penjualan harian');
+                $this->recordKeluar($stokTransaksiService, $produkMap['Amplop Coklat Folio'], $aktorStafAktif, 5, $today->copy()->subDays($daysAgo), 'Penjualan harian');
             }
 
             // 3. Kertas HVS A4 70gsm: Normal + Waspada (sisa 5,5 hari) + 1 audit koreksi oleh Pemilik
             $this->recordMasuk($stokTransaksiService, $produkMap['Kertas HVS A4 70gsm'], $pemilik, 71, $today->copy()->subDays(35), 'Restok bulanan kertas');
             foreach ([26, 21, 16, 11, 1] as $daysAgo) {
-                $this->recordKeluar($stokTransaksiService, $produkMap['Kertas HVS A4 70gsm'], $stafAktif, 10, $today->copy()->subDays($daysAgo), 'Penjualan eceran');
+                $this->recordKeluar($stokTransaksiService, $produkMap['Kertas HVS A4 70gsm'], $aktorStafAktif, 10, $today->copy()->subDays($daysAgo), 'Penjualan eceran');
             }
-            $txKoreksiData = $this->recordKeluar($stokTransaksiService, $produkMap['Kertas HVS A4 70gsm'], $stafNonaktif, 8, $today->copy()->subDays(6), 'Penjualan toko');
+            $txKoreksiData = $this->recordKeluar($stokTransaksiService, $produkMap['Kertas HVS A4 70gsm'], $aktorStafNonaktif, 8, $today->copy()->subDays(6), 'Penjualan toko');
             $txKoreksiModel = TransaksiStok::query()->findOrFail($txKoreksiData['transaksi_id']);
             $stokTransaksiService->koreksiTransaksi(
                 $txKoreksiModel,
@@ -220,29 +227,29 @@ class OkcekDemoSeeder extends Seeder
             // 4. Lakban Bening 48mm: Kasus < 30 hari (12 hari efektif, sisa 5,0 hari)
             $this->recordMasuk($stokTransaksiService, $produkMap['Lakban Bening 48mm'], $pemilik, 34, $today->copy()->subDays(11), 'Stok awal lakban');
             foreach ([10, 7, 4, 1] as $daysAgo) {
-                $this->recordKeluar($stokTransaksiService, $produkMap['Lakban Bening 48mm'], $stafAktif, 6, $today->copy()->subDays($daysAgo), 'Dipakai Sendiri - bungkus paket toko');
+                $this->recordKeluar($stokTransaksiService, $produkMap['Lakban Bening 48mm'], $aktorStafAktif, 6, $today->copy()->subDays($daysAgo), 'Dipakai Sendiri - bungkus paket toko');
             }
 
             // 5. Pulpen Gel Hitam 0.5mm: Normal + Lonjakan sekali waktu (Outlier)
             $this->recordMasuk($stokTransaksiService, $produkMap['Pulpen Gel Hitam 0.5mm'], $pemilik, 160, $today->copy()->subDays(35), 'Kiriman UD Sinar ATK');
             foreach ([25, 18, 11, 3] as $daysAgo) {
-                $this->recordKeluar($stokTransaksiService, $produkMap['Pulpen Gel Hitam 0.5mm'], $stafAktif, 12, $today->copy()->subDays($daysAgo), 'Penjualan eceran');
+                $this->recordKeluar($stokTransaksiService, $produkMap['Pulpen Gel Hitam 0.5mm'], $aktorStafAktif, 12, $today->copy()->subDays($daysAgo), 'Penjualan eceran');
             }
-            $this->recordKeluar($stokTransaksiService, $produkMap['Pulpen Gel Hitam 0.5mm'], $stafAktif, 84, $today->copy()->subDays(5), 'Pesanan borongan panitia acara');
+            $this->recordKeluar($stokTransaksiService, $produkMap['Pulpen Gel Hitam 0.5mm'], $aktorStafAktif, 84, $today->copy()->subDays(5), 'Pesanan borongan panitia acara');
 
             // 6. Tinta Stempel Biru: Pemakaian nol 30 hari + Aman (Tak terbatas)
             $this->recordMasuk($stokTransaksiService, $produkMap['Tinta Stempel Biru'], $pemilik, 12, $today->copy()->subDays(35), 'Stok awal tinta');
 
             // 7. Buku Nota Rangkap 2: Pemakaian nol 30 hari + Di bawah minimum (Tak terbatas, saran beli min)
             $this->recordMasuk($stokTransaksiService, $produkMap['Buku Nota Rangkap 2'], $pemilik, 15, $today->copy()->subDays(40), 'Stok awal buku nota');
-            $this->recordKeluar($stokTransaksiService, $produkMap['Buku Nota Rangkap 2'], $stafNonaktif, 7, $today->copy()->subDays(34), 'Penjualan bulan lalu');
+            $this->recordKeluar($stokTransaksiService, $produkMap['Buku Nota Rangkap 2'], $aktorStafNonaktif, 7, $today->copy()->subDays(34), 'Penjualan bulan lalu');
 
             // 8. Map Plastik Snelhecter: Data belum cukup (< 3 hari) + Di bawah minimum
             $this->recordMasuk($stokTransaksiService, $produkMap['Map Plastik Snelhecter'], $pemilik, 6, $today, 'Stok awal produk');
 
             // 9. Plastik Packing 30x40: Data belum cukup (< 3 hari) + Aman + 1 audit hapus (transaksi_id = null)
             $this->recordMasuk($stokTransaksiService, $produkMap['Plastik Packing 30x40'], $pemilik, 20, $today->copy()->subDays(1), 'Stok awal plastik packing');
-            $txHapusData = $this->recordKeluar($stokTransaksiService, $produkMap['Plastik Packing 30x40'], $stafAktif, 3, $today, 'Salah input dobel');
+            $txHapusData = $this->recordKeluar($stokTransaksiService, $produkMap['Plastik Packing 30x40'], $aktorStafAktif, 3, $today, 'Salah input dobel');
             $txHapusModel = TransaksiStok::query()->findOrFail($txHapusData['transaksi_id']);
             $stokTransaksiService->hapusTransaksi(
                 $txHapusModel,
@@ -253,7 +260,7 @@ class OkcekDemoSeeder extends Seeder
             // 10. Kertas HVS F4 70gsm: Normal + Aman (stok 30, keluar 60 -> sisa 15,0 hari)
             $this->recordMasuk($stokTransaksiService, $produkMap['Kertas HVS F4 70gsm'], $pemilik, 90, $today->copy()->subDays(35), 'Restok kertas F4');
             foreach ([24, 17, 10, 3] as $daysAgo) {
-                $this->recordKeluar($stokTransaksiService, $produkMap['Kertas HVS F4 70gsm'], $stafAktif, 15, $today->copy()->subDays($daysAgo), 'Penjualan reguler');
+                $this->recordKeluar($stokTransaksiService, $produkMap['Kertas HVS F4 70gsm'], $aktorStafAktif, 15, $today->copy()->subDays($daysAgo), 'Penjualan reguler');
             }
         });
     }
@@ -302,5 +309,47 @@ class OkcekDemoSeeder extends Seeder
             tanggal: $tanggal->toDateString(),
             catatan: $catatan
         );
+    }
+
+    /**
+     * Menentukan toko aktif seed: toko milik akun demo yang sudah ada diutamakan
+     * agar akun dan data lama tidak terbelah. Toko Sinar Berkah hanya dibuat
+     * apabila belum ada akun demo yang terikat ke toko mana pun.
+     *
+     * @param  list<string>  $emails
+     */
+    private function tentukanTokoAktifDemo(array $emails): int
+    {
+        foreach ($emails as $email) {
+            $user = User::query()->where('email', $email)->first();
+
+            if ($user !== null && $user->toko_id !== null) {
+                return (int) $user->toko_id;
+            }
+        }
+
+        $toko = Toko::query()->firstOrCreate(['nama' => 'Toko Sinar Berkah']);
+
+        return (int) $toko->id;
+    }
+
+    /**
+     * Membuat atau memperbarui akun demo tanpa memindahkan akun yang sudah
+     * memiliki toko. Akun baru atau yang belum bertoko diikat ke toko aktif.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function siapkanAkunDemo(string $email, int $tokoAktifId, array $attributes): User
+    {
+        $user = User::query()->firstOrNew(['email' => $email]);
+
+        if (! $user->exists || $user->toko_id === null) {
+            $user->toko_id = $tokoAktifId;
+        }
+
+        $user->fill($attributes);
+        $user->save();
+
+        return $user;
     }
 }
