@@ -18,6 +18,9 @@
         $isTambahSupplierError = $activeModal === 'modal-supplier-tambah' || ($errors->any() && $tab === 'pemasok' && ! $activeModal);
         $isUbahSupplierError = $activeModal === 'modal-supplier-ubah';
 
+        $produkStatus = isset($status) && in_array($status, ['aktif', 'arsip', 'semua'], true) ? $status : 'aktif';
+        $arsipCount = (int) ($counts['produk_arsip'] ?? 0);
+
         $savedRowId = session('saved_row_id');
 
         $tabs = [
@@ -51,6 +54,9 @@
             <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center">
                 <form method="GET" action="{{ route('pemilik.master-data') }}" class="flex items-center gap-2">
                     <input type="hidden" name="tab" value="{{ $tab }}">
+                    @if ($tab === 'produk')
+                        <input type="hidden" name="status" value="{{ $produkStatus }}">
+                    @endif
                     <label for="master-search" class="sr-only">Cari data master toko</label>
                     <input
                         id="master-search"
@@ -69,7 +75,7 @@
                     </button>
                     @if ($q !== '')
                         <a
-                            href="{{ route('pemilik.master-data', ['tab' => $tab]) }}"
+                            href="{{ route('pemilik.master-data', $tab === 'produk' ? ['tab' => $tab, 'status' => $produkStatus] : ['tab' => $tab]) }}"
                             class="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-[#4A7C0E]/25 bg-white px-3 text-xs font-semibold text-[#1F3D0D] hover:bg-[#EAFED6]"
                         >
                             Reset
@@ -88,12 +94,12 @@
             </div>
         </div>
 
-        {{-- Tab Navigasi Master Data (garis bawah 2px Motion, tanpa pill box) --}}
+        {{-- Tab Navigasi Master Data (highlight Cyber Lime tegas, tanpa pill) --}}
         <nav
             role="tablist"
             aria-label="Tab master data"
             data-motion-tabs
-            class="relative flex flex-wrap gap-6 border-b border-[#1F3D0D]/20"
+            class="relative grid grid-cols-3 gap-2 rounded-2xl border border-[#4A7C0E]/30 bg-[#EAFED6]/85 p-2 sm:inline-flex sm:flex-wrap sm:gap-2.5"
         >
             @foreach ($tabs as $item)
                 @php $isCurrent = $tab === $item['key']; @endphp
@@ -102,21 +108,56 @@
                     aria-selected="{{ $isCurrent ? 'true' : 'false' }}"
                     data-motion-tab
                     href="{{ route('pemilik.master-data', ['tab' => $item['key'], 'q' => $q !== '' ? $q : null]) }}"
-                    class="pb-3 min-h-[44px] inline-flex items-center text-sm okcek-tabular transition-colors {{ $isCurrent ? 'font-bold text-[#0B1405]' : 'font-medium text-[#1F3D0D] hover:text-[#0B1405]' }}"
+                    class="inline-flex min-h-[52px] sm:min-h-[48px] flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2.5 rounded-xl px-2 sm:px-5 py-2 sm:py-2.5 text-center transition-colors {{ $isCurrent ? 'bg-[#8FD728] text-[#0B1405] border border-[#0B1405]/25 font-bold shadow-xs hover:bg-[#C7F45B]' : 'bg-white text-[#1F3D0D] border border-[#4A7C0E]/25 font-semibold hover:bg-[#C7F45B]/35 hover:text-[#0B1405]' }}"
                 >
-                    {{ $item['label'] }} ({{ $item['count'] }})
+                    <span class="text-[14px] sm:text-base leading-tight tracking-tight">{{ $item['label'] }}</span>
+                    <span class="inline-flex min-w-[26px] items-center justify-center rounded-md px-1.5 py-0.5 text-xs font-bold leading-none okcek-tabular {{ $isCurrent ? 'bg-[#0B1405] text-[#C7F45B]' : 'bg-[#EAFED6] text-[#1F3D0D] border border-[#4A7C0E]/20' }}">
+                        {{ $item['count'] }}
+                    </span>
                 </a>
             @endforeach
-            <span class="okcek-tab-indicator" data-motion-tab-indicator aria-hidden="true"></span>
+            <span class="okcek-tab-indicator hidden" data-motion-tab-indicator aria-hidden="true"></span>
         </nav>
 
         {{-- ================================================================= --}}
         {{-- TAB 1: PRODUK (FR-02)                                             --}}
         {{-- ================================================================= --}}
         @if ($tab === 'produk')
+            {{-- Filter Status Produk (Aktif / Arsip / Semua) --}}
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                @php
+                    $produkStatusFilters = [
+                        ['key' => 'aktif', 'label' => 'Aktif', 'count' => (int) $counts['produk']],
+                        ['key' => 'arsip', 'label' => 'Arsip', 'count' => $arsipCount],
+                        ['key' => 'semua', 'label' => 'Semua', 'count' => null],
+                    ];
+                @endphp
+                <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter status produk">
+                    @foreach ($produkStatusFilters as $filter)
+                        @php $isStatusActive = $produkStatus === $filter['key']; @endphp
+                        <a
+                            href="{{ route('pemilik.master-data', ['tab' => 'produk', 'status' => $filter['key'], 'q' => $q !== '' ? $q : null]) }}"
+                            @if ($isStatusActive) aria-current="page" @endif
+                            class="inline-flex min-h-[44px] sm:min-h-[36px] items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs okcek-tabular transition-colors {{ $isStatusActive ? 'border border-[#0B1405] bg-[#0B1405] font-bold text-[#C7F45B]' : 'border border-[#4A7C0E]/30 bg-white font-semibold text-[#1F3D0D] hover:bg-[#EAFED6] hover:text-[#0B1405]' }}"
+                        >
+                            <span>{{ $filter['label'] }}</span>
+                            @if ($filter['count'] !== null)
+                                <span class="font-bold">({{ $filter['count'] }})</span>
+                            @endif
+                        </a>
+                    @endforeach
+                </div>
+
+                @if ($produkStatus === 'arsip')
+                    <p class="text-xs font-medium text-[#1F3D0D]">
+                        Produk arsip disembunyikan dari halaman stok, dasbor, dan daftar belanja; riwayat transaksi tetap aman.
+                    </p>
+                @endif
+            </div>
+
             <section data-gsap="reveal" class="okcek-card rounded-2xl overflow-hidden">
                 <div class="overflow-x-auto" data-lenis-prevent>
-                    <table class="w-full min-w-[760px] text-left text-sm">
+                    <table class="w-full min-w-[820px] text-left text-sm">
                         <thead class="border-b border-[#4A7C0E]/20 bg-[#EAFED6]/65 text-[11px] font-bold uppercase tracking-wider text-[#1F3D0D]">
                             <tr>
                                 <th scope="col" class="px-4 py-3.5">Produk</th>
@@ -131,6 +172,7 @@
                         <tbody class="divide-y divide-[#4A7C0E]/15">
                             @forelse ($produkList as $produk)
                                 @php
+                                    $isActive = (bool) ($produk->is_active ?? true);
                                     $isLow = (bool) $produk->getAttribute('is_di_bawah_minimum');
                                     $bisaDihapus = (bool) $produk->getAttribute('bisa_dihapus');
                                     $isSaved = $savedRowId !== null && (int) $savedRowId === (int) $produk->id;
@@ -138,9 +180,9 @@
                                 <tr
                                     data-motion-row
                                     @if ($isSaved) data-saved-row="true" @endif
-                                    class="transition-colors hover:bg-[#EAFED6]/35"
+                                    class="transition-colors {{ $isActive ? 'hover:bg-[#EAFED6]/35' : 'bg-[#EAFED6]/25 hover:bg-[#EAFED6]/50' }}"
                                 >
-                                    <td class="px-4 py-3.5 font-semibold text-[#0B1405]">
+                                    <td class="px-4 py-3.5 font-semibold {{ $isActive ? 'text-[#0B1405]' : 'text-[#1F3D0D]' }}">
                                         {{ $produk->nama }}
                                     </td>
                                     <td class="px-4 py-3.5 text-[#1F3D0D]">
@@ -152,20 +194,20 @@
                                     <td class="px-4 py-3.5 text-[#1F3D0D]">
                                         {{ $produk->supplier?->nama ?? '-' }}
                                     </td>
-                                    <td class="px-4 py-3.5 font-bold text-[#0B1405] okcek-tabular">
+                                    <td class="px-4 py-3.5 font-bold okcek-tabular {{ $isActive ? 'text-[#0B1405]' : 'text-[#1F3D0D]' }}">
                                         {{ $produk->stok_saat_ini }} / {{ $produk->stok_minimum }}
                                     </td>
-                                    <td class="px-4 py-3.5 text-xs font-semibold {{ $isLow ? 'text-[#0B1405]' : 'text-[#1F3D0D]' }}">
+                                    <td class="px-4 py-3.5 text-xs font-semibold {{ ! $isActive || $isLow ? 'text-[#0B1405]' : 'text-[#1F3D0D]' }}">
                                         <span class="inline-flex items-center gap-1.5">
                                             <span
-                                                class="h-1.5 w-1.5 rounded-full {{ $isLow ? 'bg-[#8FD728]' : 'bg-[#4A7C0E]' }}"
+                                                class="h-1.5 w-1.5 rounded-full {{ ! $isActive ? 'bg-[#0B1405]' : ($isLow ? 'bg-[#8FD728]' : 'bg-[#4A7C0E]') }}"
                                                 aria-hidden="true"
                                             ></span>
-                                            <span>{{ $isLow ? 'Di bawah min.' : 'Aman' }}</span>
+                                            <span>{{ ! $isActive ? 'Diarsipkan' : ($isLow ? 'Di bawah min.' : 'Aman') }}</span>
                                         </span>
                                     </td>
                                     <td class="px-4 py-3.5 text-right">
-                                        <div class="inline-flex items-center justify-end gap-1.5">
+                                        <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
                                             <button
                                                 type="button"
                                                 data-motion-press
@@ -185,15 +227,30 @@
                                             <button
                                                 type="button"
                                                 data-motion-press
-                                                data-confirm-delete
-                                                data-delete-url="{{ route('pemilik.produk.destroy', $produk) }}"
-                                                data-delete-title="Hapus Produk"
-                                                data-delete-message="{{ $bisaDihapus ? "Apakah Anda yakin ingin menghapus produk \"{$produk->nama}\"? Tindakan ini tidak dapat dibatalkan." : "Produk \"{$produk->nama}\" sudah tercatat pada histori transaksi sehingga sistem akan menolak penghapusan untuk menjaga riwayat stok." }}"
-                                                data-delete-submit="Ya, Hapus Produk"
-                                                class="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/30 bg-white px-3 text-xs font-semibold text-[#0B1405] transition-colors hover:bg-[#EAFED6]"
+                                                data-confirm-toggle-produk
+                                                data-toggle-url="{{ url('/pemilik/produk/' . $produk->id . '/status') }}"
+                                                data-toggle-title="{{ $isActive ? 'Arsipkan Produk' : 'Pulihkan Produk' }}"
+                                                data-toggle-message="{{ $isActive ? "Arsipkan produk \"{$produk->nama}\"? Produk ini akan disembunyikan dari daftar aktif, halaman stok, dasbor, dan daftar belanja, tetapi histori transaksi tetap aman. Anda dapat memulihkannya kapan saja." : "Pulihkan produk \"{$produk->nama}\" ke daftar produk aktif? Produk akan kembali tampil di halaman stok, dasbor, dan daftar belanja." }}"
+                                                data-toggle-submit="{{ $isActive ? 'Ya, Arsipkan' : 'Ya, Pulihkan' }}"
+                                                class="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-lg border px-3 text-xs transition-colors {{ $isActive ? 'border-[#4A7C0E]/35 bg-[#EAFED6]/60 font-semibold text-[#0B1405] hover:bg-[#C7F45B]' : 'border-[#0B1405]/25 bg-[#8FD728] font-bold text-[#0B1405] hover:bg-[#C7F45B]' }}"
                                             >
-                                                Hapus
+                                                {{ $isActive ? 'Arsipkan' : 'Pulihkan' }}
                                             </button>
+
+                                            @if ($bisaDihapus)
+                                                <button
+                                                    type="button"
+                                                    data-motion-press
+                                                    data-confirm-delete
+                                                    data-delete-url="{{ route('pemilik.produk.destroy', $produk) }}"
+                                                    data-delete-title="Hapus Produk"
+                                                    data-delete-message="Apakah Anda yakin ingin menghapus produk &quot;{{ $produk->nama }}&quot;? Tindakan ini tidak dapat dibatalkan."
+                                                    data-delete-submit="Ya, Hapus Produk"
+                                                    class="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-lg border border-[#4A7C0E]/30 bg-white px-3 text-xs font-semibold text-[#0B1405] transition-colors hover:bg-[#EAFED6]"
+                                                >
+                                                    Hapus
+                                                </button>
+                                            @endif
 
                                             <a
                                                 href="{{ route('riwayat.index', ['produk_id' => $produk->id]) }}"
@@ -213,18 +270,37 @@
                                                 <path d="M12 12L20 7.5M12 12V21M12 12L4 7.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
                                             </svg>
                                             <p class="text-sm font-semibold text-[#0B1405]">
-                                                {{ $q !== '' ? 'Produk tidak ditemukan untuk pencarian ini.' : 'Belum ada produk terdaftar di toko.' }}
+                                                @if ($q !== '')
+                                                    Produk tidak ditemukan untuk pencarian ini.
+                                                @elseif ($produkStatus === 'arsip')
+                                                    Belum ada produk yang diarsipkan.
+                                                @else
+                                                    Belum ada produk terdaftar di toko.
+                                                @endif
                                             </p>
                                             <p class="text-xs text-[#4A7C0E]">
-                                                {{ $q !== '' ? 'Periksa kata kunci lain atau tampilkan semua produk kembali.' : 'Tambahkan produk pertama agar staf gudang bisa mulai mencatat barang masuk dan keluar.' }}
+                                                @if ($q !== '')
+                                                    Periksa kata kunci lain atau tampilkan semua produk kembali.
+                                                @elseif ($produkStatus === 'arsip')
+                                                    Produk yang diarsipkan akan tampil di sini dan tetap bisa dipulihkan kapan saja.
+                                                @else
+                                                    Tambahkan produk pertama agar staf gudang bisa mulai mencatat barang masuk dan keluar.
+                                                @endif
                                             </p>
                                             <div class="pt-1">
                                                 @if ($q !== '')
                                                     <a
-                                                        href="{{ route('pemilik.master-data', ['tab' => 'produk']) }}"
+                                                        href="{{ route('pemilik.master-data', ['tab' => 'produk', 'status' => $produkStatus]) }}"
                                                         class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#4A7C0E]/35 bg-white px-4 text-xs font-bold text-[#1F3D0D] hover:bg-[#EAFED6]"
                                                     >
                                                         Tampilkan Semua Produk
+                                                    </a>
+                                                @elseif ($produkStatus === 'arsip')
+                                                    <a
+                                                        href="{{ route('pemilik.master-data', ['tab' => 'produk', 'status' => 'aktif']) }}"
+                                                        class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#4A7C0E]/35 bg-white px-4 text-xs font-bold text-[#1F3D0D] hover:bg-[#EAFED6]"
+                                                    >
+                                                        Lihat Produk Aktif
                                                     </a>
                                                 @else
                                                     <button
@@ -245,6 +321,49 @@
                     </table>
                 </div>
             </section>
+
+            {{-- Modal Konfirmasi Arsipkan / Pulihkan Produk --}}
+            <x-modal
+                id="modal-produk-toggle-status"
+                title="Konfirmasi Status Produk"
+                maxWidth="max-w-md"
+            >
+                <div class="space-y-4">
+                    <div class="flex items-start gap-3 rounded-xl border-[1.5px] border-[#0B1405]/30 bg-[#EAFED6]/45 p-3.5">
+                        <span
+                            class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0B1405] text-xs font-bold text-[#C7F45B]"
+                            aria-hidden="true"
+                        >!</span>
+                        <p id="produk-toggle-pesan" class="text-xs leading-5 text-[#1F3D0D]">
+                            Apakah Anda yakin ingin mengubah status produk ini?
+                        </p>
+                    </div>
+
+                    <form id="form-produk-toggle-status" method="POST" action="#">
+                        @csrf
+                        @method('PATCH')
+                        <input type="hidden" name="status" value="{{ $produkStatus }}">
+                        <div class="flex flex-wrap items-center justify-end gap-2.5">
+                            <button
+                                type="button"
+                                data-modal-close="modal-produk-toggle-status"
+                                data-modal-focus
+                                class="min-h-[44px] rounded-xl border border-[#4A7C0E]/35 bg-white px-4 text-xs font-bold text-[#1F3D0D] hover:bg-[#EAFED6]"
+                            >
+                                Batal
+                            </button>
+                            <button
+                                id="produk-toggle-submit"
+                                type="submit"
+                                data-motion-press
+                                class="min-h-[44px] rounded-xl bg-[#8FD728] px-5 text-xs font-bold text-[#0B1405] transition-colors hover:bg-[#C7F45B]"
+                            >
+                                Ya, Lanjutkan
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </x-modal>
 
             {{-- Modal Tambah Produk --}}
             <x-modal
@@ -1148,6 +1267,22 @@
                     document.getElementById('ubah-supplier-nama').value = btn.dataset.nama || '';
                     document.getElementById('ubah-supplier-kontak').value = btn.dataset.kontak || '';
                     window.openOkcekModal?.('modal-supplier-ubah', btn);
+                });
+            });
+
+            // Handler Modal Konfirmasi Arsipkan / Pulihkan Produk
+            const formToggleProduk = document.getElementById('form-produk-toggle-status');
+            const toggleProdukTitle = document.getElementById('modal-produk-toggle-status-title');
+            const toggleProdukPesan = document.getElementById('produk-toggle-pesan');
+            const toggleProdukSubmit = document.getElementById('produk-toggle-submit');
+            document.querySelectorAll('[data-confirm-toggle-produk]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (!formToggleProduk) return;
+                    formToggleProduk.setAttribute('action', btn.dataset.toggleUrl || '#');
+                    if (toggleProdukTitle) toggleProdukTitle.textContent = btn.dataset.toggleTitle || 'Konfirmasi Status Produk';
+                    if (toggleProdukPesan) toggleProdukPesan.textContent = btn.dataset.toggleMessage || 'Apakah Anda yakin ingin mengubah status produk ini?';
+                    if (toggleProdukSubmit) toggleProdukSubmit.textContent = btn.dataset.toggleSubmit || 'Ya, Lanjutkan';
+                    window.openOkcekModal?.('modal-produk-toggle-status', btn);
                 });
             });
 

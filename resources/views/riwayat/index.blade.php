@@ -52,13 +52,20 @@
         $isKoreksiError = $isOwner && $errors->any() && $rawFormContext === 'koreksi_transaksi' && $editId !== '';
         $isHapusError = $isOwner && $errors->any() && $rawFormContext === 'hapus_transaksi' && $editId !== '';
 
-        $drawerProdukOptions = $produkList->map(fn ($produk): array => [
-            'id' => (int) $produk->id,
-            'nama' => (string) $produk->nama,
-            'satuan' => (string) $produk->satuan,
-            'stok_saat_ini' => (int) $produk->stok_saat_ini,
-            'kategori_nama' => '',
-        ])->values()->all();
+        $drawerProdukOptions = $produkList
+            ->filter(fn ($produk): bool => (bool) ($produk->is_active ?? true))
+            ->map(fn ($produk): array => [
+                'id' => (int) $produk->id,
+                'nama' => (string) $produk->nama,
+                'satuan' => (string) $produk->satuan,
+                'stok_saat_ini' => (int) $produk->stok_saat_ini,
+                'kategori_nama' => '',
+            ])->values()->all();
+
+        $produkTerpilihAktif = $produkTerpilih !== null && (bool) ($produkTerpilih->is_active ?? true);
+        $defaultDrawerProdukId = $produkTerpilihAktif
+            ? (int) $produkTerpilih->id
+            : (count($drawerProdukOptions) > 0 ? $drawerProdukOptions[0]['id'] : null);
 
         $satuanTerpilih = $produkTerpilih?->satuan ?? 'unit';
     @endphp
@@ -91,23 +98,35 @@
                         >
                             @foreach ($produkList as $prod)
                                 <option value="{{ $prod->id }}" @selected((int) $produkId === (int) $prod->id)>
-                                    Produk: {{ $prod->nama }} ({{ $prod->satuan }})
+                                    Produk: {{ $prod->nama }} ({{ $prod->satuan }}){{ (bool) ($prod->is_active ?? true) ? '' : ' (Diarsipkan)' }}
                                 </option>
                             @endforeach
                         </select>
                     </form>
 
-                    <button
-                        type="button"
-                        data-motion-press
-                        data-catat-cepat-trigger
-                        data-catat-mode="produk"
-                        data-catat-tipe="masuk"
-                        data-catat-produk-id="{{ $produkTerpilih?->id }}"
-                        class="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-[#8FD728] px-4 py-2.5 text-[13px] font-bold text-[#0B1405] transition-colors hover:bg-[#C7F45B]"
-                    >
-                        + Catat Transaksi
-                    </button>
+                    @if ($produkTerpilihAktif)
+                        <button
+                            type="button"
+                            data-motion-press
+                            data-catat-cepat-trigger
+                            data-catat-mode="produk"
+                            data-catat-tipe="masuk"
+                            data-catat-produk-id="{{ $produkTerpilih->id }}"
+                            class="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-[#8FD728] px-4 py-2.5 text-[13px] font-bold text-[#0B1405] transition-colors hover:bg-[#C7F45B]"
+                        >
+                            + Catat Transaksi
+                        </button>
+                    @else
+                        <button
+                            type="button"
+                            disabled
+                            aria-disabled="true"
+                            title="Produk diarsipkan tidak dapat menerima transaksi baru"
+                            class="inline-flex min-h-[44px] shrink-0 cursor-not-allowed items-center justify-center rounded-xl border border-[#4A7C0E]/30 bg-[#EAFED6]/60 px-4 py-2.5 text-[13px] font-bold text-[#1F3D0D]/70"
+                        >
+                            + Catat Transaksi
+                        </button>
+                    @endif
                 @endif
             </div>
         </div>
@@ -149,6 +168,14 @@
             @endphp
             <section class="okcek-card rounded-2xl px-5 py-3.5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs sm:text-[13px] okcek-tabular">
+                    @if (! $produkTerpilihAktif)
+                        <span class="font-bold text-[#0B1405]">
+                            (Diarsipkan)
+                        </span>
+                        <span class="text-xs font-medium text-[#1F3D0D]">
+                            Produk diarsipkan, transaksi baru dinonaktifkan.
+                        </span>
+                    @endif
                     <span class="text-[#4A7C0E]">
                         Stok Saat Ini:
                         <strong class="ml-1 font-bold text-[#0B1405]">{{ $produkTerpilih->stok_saat_ini }} {{ $satuanTerpilih }}</strong>
@@ -206,7 +233,11 @@
                                 {{ $tipe === 'semua' ? 'Belum ada transaksi untuk produk ini' : "Belum ada transaksi {$tipe} untuk produk ini" }}
                             </p>
                             <p class="text-xs text-[#4A7C0E]">
-                                {{ $tipe === 'semua' ? 'Mulai catat barang masuk atau keluar agar mutasi stok terekam rapi.' : 'Tampilkan semua tipe transaksi atau catat transaksi baru untuk produk ini.' }}
+                                @if (! $produkTerpilihAktif)
+                                    Produk ini sedang diarsipkan sehingga tidak dapat menerima transaksi baru.
+                                @else
+                                    {{ $tipe === 'semua' ? 'Mulai catat barang masuk atau keluar agar mutasi stok terekam rapi.' : 'Tampilkan semua tipe transaksi atau catat transaksi baru untuk produk ini.' }}
+                                @endif
                             </p>
                             <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                                 @if ($tipe !== 'semua')
@@ -217,17 +248,19 @@
                                         Tampilkan Semua
                                     </a>
                                 @endif
-                                <button
-                                    type="button"
-                                    data-motion-press
-                                    data-catat-cepat-trigger
-                                    data-catat-mode="produk"
-                                    data-catat-tipe="masuk"
-                                    data-catat-produk-id="{{ $produkTerpilih->id }}"
-                                    class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#8FD728] px-4 text-xs font-bold text-[#0B1405] hover:bg-[#C7F45B]"
-                                >
-                                    + Catat Transaksi
-                                </button>
+                                @if ($produkTerpilihAktif)
+                                    <button
+                                        type="button"
+                                        data-motion-press
+                                        data-catat-cepat-trigger
+                                        data-catat-mode="produk"
+                                        data-catat-tipe="masuk"
+                                        data-catat-produk-id="{{ $produkTerpilih->id }}"
+                                        class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#8FD728] px-4 text-xs font-bold text-[#0B1405] hover:bg-[#C7F45B]"
+                                    >
+                                        + Catat Transaksi
+                                    </button>
+                                @endif
                             </div>
                         </div>
                     @else
@@ -547,7 +580,7 @@
     <x-catat-cepat-drawer
         :produk-options="$drawerProdukOptions"
         default-tipe="masuk"
-        :default-produk-id="$produkTerpilih?->id"
+        :default-produk-id="$defaultDrawerProdukId"
     />
 
     {{-- Modal Koreksi & Hapus Khusus Pemilik --}}

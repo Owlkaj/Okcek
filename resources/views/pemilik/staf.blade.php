@@ -4,7 +4,26 @@
 
 @section('content')
     @php
-        $isTambahStafError = $errors->any();
+        $rawModal = old('_modal');
+        $activeModal = $errors->any() && is_string($rawModal) ? $rawModal : null;
+        $rawEditId = old('_edit_id');
+        $editId = is_scalar($rawEditId) && ! is_bool($rawEditId) && ctype_digit((string) $rawEditId)
+            ? (string) $rawEditId
+            : '';
+
+        $isTambahStafError = $errors->any() && ($activeModal === 'modal-staf-tambah' || ! $activeModal);
+        $isUbahPasswordError = $errors->any() && $activeModal === 'modal-staf-password';
+
+        $editStafNama = '';
+        if ($isUbahPasswordError && $editId !== '') {
+            foreach ($stafList as $stafItem) {
+                if ((string) $stafItem->id === $editId) {
+                    $editStafNama = (string) $stafItem->nama;
+                    break;
+                }
+            }
+        }
+
         $savedRowId = session('saved_row_id');
     @endphp
 
@@ -31,7 +50,7 @@
         {{-- Tabel Daftar Akun Staf --}}
         <section data-gsap="reveal" class="okcek-card rounded-2xl overflow-hidden">
             <div class="overflow-x-auto" data-lenis-prevent>
-                <table class="w-full min-w-[680px] text-left text-sm">
+                <table class="w-full min-w-[760px] text-left text-sm">
                     <thead class="border-b border-[#4A7C0E]/20 bg-[#EAFED6]/65 text-[11px] font-bold uppercase tracking-wider text-[#1F3D0D]">
                         <tr>
                             <th scope="col" class="px-4 py-3.5">Nama Staf</th>
@@ -91,18 +110,32 @@
                                     {{ $staf->transaksi_stok_count }}
                                 </td>
                                 <td class="px-4 py-3.5 text-right">
-                                    <button
-                                        type="button"
-                                        data-motion-press
-                                        data-confirm-toggle-staf
-                                        data-toggle-url="{{ route('pemilik.staf.toggle-status', $staf) }}"
-                                        data-toggle-title="{{ $staf->is_active ? 'Nonaktifkan Akun Staf' : 'Aktifkan Kembali Akun Staf' }}"
-                                        data-toggle-message="{{ $staf->is_active ? "Nonaktifkan akun \"{$staf->nama}\"? Sesi aktif staf ini akan langsung dihentikan dan akses masuk ditutup, tetapi nama pencatat di riwayat transaksi tetap terjaga." : "Aktifkan kembali akun \"{$staf->nama}\" agar dapat masuk dan mencatat transaksi stok?" }}"
-                                        data-toggle-submit="{{ $staf->is_active ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan Kembali' }}"
-                                        class="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-xl border border-[#4A7C0E]/35 bg-white px-3.5 text-xs font-bold text-[#0B1405] transition-colors hover:bg-[#EAFED6]"
-                                    >
-                                        {{ $staf->is_active ? 'Nonaktifkan' : 'Aktifkan Kembali' }}
-                                    </button>
+                                    <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                        <button
+                                            type="button"
+                                            data-motion-press
+                                            data-edit-staf-password
+                                            data-password-url="{{ url('/pemilik/staf/' . $staf->id . '/password') }}"
+                                            data-id="{{ $staf->id }}"
+                                            data-nama="{{ $staf->nama }}"
+                                            class="inline-flex min-h-[44px] sm:min-h-[36px] items-center justify-center rounded-xl border border-[#4A7C0E]/35 bg-[#EAFED6]/60 px-3.5 text-xs font-bold text-[#0B1405] transition-colors hover:bg-[#C7F45B]"
+                                        >
+                                            Ubah Kata Sandi
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            data-motion-press
+                                            data-confirm-toggle-staf
+                                            data-toggle-url="{{ route('pemilik.staf.toggle-status', $staf) }}"
+                                            data-toggle-title="{{ $staf->is_active ? 'Nonaktifkan Akun Staf' : 'Aktifkan Kembali Akun Staf' }}"
+                                            data-toggle-message="{{ $staf->is_active ? "Nonaktifkan akun \"{$staf->nama}\"? Sesi aktif staf ini akan langsung dihentikan dan akses masuk ditutup, tetapi nama pencatat di riwayat transaksi tetap terjaga." : "Aktifkan kembali akun \"{$staf->nama}\" agar dapat masuk dan mencatat transaksi stok?" }}"
+                                            data-toggle-submit="{{ $staf->is_active ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan Kembali' }}"
+                                            class="inline-flex min-h-[44px] sm:min-h-[36px] items-center justify-center rounded-xl border border-[#4A7C0E]/35 bg-white px-3.5 text-xs font-bold text-[#0B1405] transition-colors hover:bg-[#EAFED6]"
+                                        >
+                                            {{ $staf->is_active ? 'Nonaktifkan' : 'Aktifkan Kembali' }}
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
@@ -155,8 +188,9 @@
         maxWidth="max-w-md"
         :open="$isTambahStafError"
     >
-        <form method="POST" action="{{ route('pemilik.staf.store') }}" class="space-y-4">
+        <form id="form-staf-tambah" method="POST" action="{{ route('pemilik.staf.store') }}" class="space-y-4">
             @csrf
+            <input type="hidden" name="_modal" value="modal-staf-tambah">
 
             <div class="space-y-1">
                 <label for="staf-nama" class="block text-xs font-semibold text-[#1F3D0D]">
@@ -166,16 +200,18 @@
                     id="staf-nama"
                     name="nama"
                     type="text"
-                    value="{{ old('nama') }}"
+                    value="{{ $isTambahStafError ? old('nama') : '' }}"
                     required
                     data-modal-focus
                     placeholder="Contoh: Raka Pratama"
-                    aria-invalid="{{ $errors->has('nama') ? 'true' : 'false' }}"
-                    class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                    aria-invalid="{{ $isTambahStafError && $errors->has('nama') ? 'true' : 'false' }}"
+                    class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isTambahStafError && $errors->has('nama') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                 >
-                @error('nama')
-                    <p class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
-                @enderror
+                @if ($isTambahStafError)
+                    @error('nama')
+                        <p data-modal-error class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
+                    @enderror
+                @endif
             </div>
 
             <div class="space-y-1">
@@ -186,28 +222,30 @@
                     id="staf-email"
                     name="email"
                     type="email"
-                    value="{{ old('email') }}"
+                    value="{{ $isTambahStafError ? old('email') : '' }}"
                     required
                     placeholder="staf@toko.id"
-                    aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}"
-                    class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $errors->has('email') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                    aria-invalid="{{ $isTambahStafError && $errors->has('email') ? 'true' : 'false' }}"
+                    class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isTambahStafError && $errors->has('email') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                 >
-                @error('email')
-                    <p class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
-                @enderror
+                @if ($isTambahStafError)
+                    @error('email')
+                        <p data-modal-error class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
+                    @enderror
+                @endif
             </div>
 
             <div class="space-y-1">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                     <label for="staf-password" class="block text-xs font-semibold text-[#1F3D0D]">
                         Kata Sandi Awal (Min. 8 Karakter)
                     </label>
                     <button
                         type="button"
-                        data-toggle-staf-password
+                        data-toggle-password
                         aria-pressed="false"
                         aria-controls="staf-password"
-                        class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2.5 text-xs font-semibold text-[#1F3D0D] hover:bg-[#EAFED6]"
+                        class="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg px-2.5 text-xs font-semibold text-[#1F3D0D] hover:bg-[#EAFED6]"
                     >
                         Tampilkan
                     </button>
@@ -218,13 +256,50 @@
                     type="password"
                     required
                     minlength="8"
+                    autocomplete="new-password"
                     placeholder="Minimal 8 karakter"
-                    aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}"
-                    class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $errors->has('password') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                    aria-invalid="{{ $isTambahStafError && $errors->has('password') ? 'true' : 'false' }}"
+                    class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isTambahStafError && $errors->has('password') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
                 >
-                @error('password')
-                    <p class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
-                @enderror
+                @if ($isTambahStafError)
+                    @error('password')
+                        <p data-modal-error class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
+                    @enderror
+                @endif
+            </div>
+
+            <div class="space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                    <label for="staf-password-confirmation" class="block text-xs font-semibold text-[#1F3D0D]">
+                        Konfirmasi Kata Sandi
+                    </label>
+                    <button
+                        type="button"
+                        data-toggle-password
+                        aria-pressed="false"
+                        aria-controls="staf-password-confirmation"
+                        class="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg px-2.5 text-xs font-semibold text-[#1F3D0D] hover:bg-[#EAFED6]"
+                    >
+                        Tampilkan
+                    </button>
+                </div>
+                <input
+                    id="staf-password-confirmation"
+                    name="password_confirmation"
+                    type="password"
+                    required
+                    minlength="8"
+                    autocomplete="new-password"
+                    placeholder="Ulangi kata sandi awal"
+                    aria-invalid="{{ $isTambahStafError && $errors->has('password_confirmation') ? 'true' : 'false' }}"
+                    class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isTambahStafError && $errors->has('password_confirmation') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                >
+                @if ($isTambahStafError)
+                    @error('password_confirmation')
+                        <p data-modal-error class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
+                    @enderror
+                @endif
+                <p id="staf-password-match-msg" role="alert" class="hidden text-xs font-semibold text-[#0B1405]"></p>
             </div>
 
             <div class="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#4A7C0E]/15 pt-4">
@@ -241,6 +316,125 @@
                     class="min-h-[44px] rounded-xl bg-[#8FD728] px-5 text-xs font-bold text-[#0B1405] hover:bg-[#C7F45B]"
                 >
                     Simpan Akun Staf
+                </button>
+            </div>
+        </form>
+    </x-modal>
+
+    {{-- Modal Ubah Kata Sandi Staf --}}
+    <x-modal
+        id="modal-staf-password"
+        title="Ubah Kata Sandi Staf"
+        subtitle="Masukkan kata sandi baru dua kali untuk validasi. Sesi aktif staf akan diperbarui setelah kata sandi disimpan."
+        maxWidth="max-w-md"
+        :open="$isUbahPasswordError"
+    >
+        <form
+            id="form-staf-password"
+            method="POST"
+            action="{{ $isUbahPasswordError && $editId !== '' ? url('/pemilik/staf/' . $editId . '/password') : '#' }}"
+            class="space-y-4"
+        >
+            @csrf
+            @method('PATCH')
+            <input type="hidden" name="_modal" value="modal-staf-password">
+            <input type="hidden" id="ubah-staf-password-id" name="_edit_id" value="{{ $isUbahPasswordError ? $editId : '' }}">
+
+            <div class="rounded-xl border border-[#4A7C0E]/25 bg-[#EAFED6]/55 px-3.5 py-2.5 text-xs text-[#1F3D0D]">
+                <span class="font-medium">Akun staf: </span>
+                <strong id="staf-password-nama-label" class="font-bold text-[#0B1405]">{{ $editStafNama !== '' ? $editStafNama : '-' }}</strong>
+            </div>
+
+            @if ($isUbahPasswordError && $editId === '')
+                <p data-modal-error class="rounded-xl border-[1.5px] border-[#0B1405] bg-[#EAFED6]/60 px-3 py-2 text-xs font-semibold text-[#0B1405]">
+                    Silakan pilih kembali akun staf dari tabel sebelum menyimpan kata sandi baru.
+                </p>
+            @endif
+
+            <div class="space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                    <label for="staf-new-password" class="block text-xs font-semibold text-[#1F3D0D]">
+                        Kata Sandi Baru (Min. 8 Karakter)
+                    </label>
+                    <button
+                        type="button"
+                        data-toggle-password
+                        aria-pressed="false"
+                        aria-controls="staf-new-password"
+                        class="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg px-2.5 text-xs font-semibold text-[#1F3D0D] hover:bg-[#EAFED6]"
+                    >
+                        Tampilkan
+                    </button>
+                </div>
+                <input
+                    id="staf-new-password"
+                    name="password"
+                    type="password"
+                    required
+                    minlength="8"
+                    autocomplete="new-password"
+                    data-modal-focus
+                    placeholder="Minimal 8 karakter"
+                    aria-invalid="{{ $isUbahPasswordError && $errors->has('password') ? 'true' : 'false' }}"
+                    class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isUbahPasswordError && $errors->has('password') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                >
+                @if ($isUbahPasswordError)
+                    @error('password')
+                        <p data-modal-error class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
+                    @enderror
+                @endif
+            </div>
+
+            <div class="space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                    <label for="staf-new-password-confirmation" class="block text-xs font-semibold text-[#1F3D0D]">
+                        Konfirmasi Kata Sandi Baru
+                    </label>
+                    <button
+                        type="button"
+                        data-toggle-password
+                        aria-pressed="false"
+                        aria-controls="staf-new-password-confirmation"
+                        class="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg px-2.5 text-xs font-semibold text-[#1F3D0D] hover:bg-[#EAFED6]"
+                    >
+                        Tampilkan
+                    </button>
+                </div>
+                <input
+                    id="staf-new-password-confirmation"
+                    name="password_confirmation"
+                    type="password"
+                    required
+                    minlength="8"
+                    autocomplete="new-password"
+                    placeholder="Ulangi kata sandi baru"
+                    aria-invalid="{{ $isUbahPasswordError && $errors->has('password_confirmation') ? 'true' : 'false' }}"
+                    class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $isUbahPasswordError && $errors->has('password_confirmation') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                >
+                @if ($isUbahPasswordError)
+                    @error('password_confirmation')
+                        <p data-modal-error class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
+                    @enderror
+                @endif
+                <p id="staf-new-password-match-msg" role="alert" class="hidden text-xs font-semibold text-[#0B1405]"></p>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#4A7C0E]/15 pt-4">
+                <button
+                    type="button"
+                    data-modal-close="modal-staf-password"
+                    class="min-h-[44px] rounded-xl border border-[#4A7C0E]/35 bg-white px-4 text-xs font-bold text-[#1F3D0D] hover:bg-[#EAFED6]"
+                >
+                    Batal
+                </button>
+                <button
+                    id="staf-password-submit"
+                    type="submit"
+                    data-motion-press
+                    @disabled($isUbahPasswordError && $editId === '')
+                    class="min-h-[44px] rounded-xl bg-[#8FD728] px-5 text-xs font-bold text-[#0B1405] hover:bg-[#C7F45B] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                    Simpan Kata Sandi
                 </button>
             </div>
         </form>
@@ -292,16 +486,121 @@
 @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            const togglePwdBtn = document.querySelector('[data-toggle-staf-password]');
-            const pwdInput = document.getElementById('staf-password');
-            if (togglePwdBtn && pwdInput) {
-                togglePwdBtn.addEventListener('click', () => {
-                    const isHidden = pwdInput.type === 'password';
-                    pwdInput.type = isHidden ? 'text' : 'password';
-                    togglePwdBtn.textContent = isHidden ? 'Sembunyikan' : 'Tampilkan';
-                    togglePwdBtn.setAttribute('aria-pressed', String(isHidden));
+            const setFieldErrorState = (field, isInvalid) => {
+                if (!field) return;
+                field.setAttribute('aria-invalid', String(isInvalid));
+                if (isInvalid) {
+                    field.classList.remove('border-[#4A7C0E]/35');
+                    field.classList.add('border-[1.5px]', 'border-[#0B1405]');
+                } else {
+                    field.classList.remove('border-[1.5px]', 'border-[#0B1405]');
+                    field.classList.add('border-[#4A7C0E]/35');
+                }
+            };
+
+            const clearModalErrors = (form) => {
+                form.querySelectorAll('[aria-invalid="true"]').forEach((field) => {
+                    setFieldErrorState(field, false);
                 });
-            }
+                form.querySelectorAll('[data-modal-error]').forEach((errorEl) => {
+                    errorEl.classList.add('hidden');
+                });
+            };
+
+            const resetPasswordVisibility = (form) => {
+                form.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+                    const targetId = btn.getAttribute('aria-controls');
+                    const input = targetId ? document.getElementById(targetId) : null;
+                    if (input) input.type = 'password';
+                    btn.textContent = 'Tampilkan';
+                    btn.setAttribute('aria-pressed', 'false');
+                });
+            };
+
+            document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const targetId = btn.getAttribute('aria-controls');
+                    const input = targetId ? document.getElementById(targetId) : null;
+                    if (!input) return;
+                    const isHidden = input.type === 'password';
+                    input.type = isHidden ? 'text' : 'password';
+                    btn.textContent = isHidden ? 'Sembunyikan' : 'Tampilkan';
+                    btn.setAttribute('aria-pressed', String(isHidden));
+                });
+            });
+
+            const bindPasswordMatchValidation = (form, passwordInput, confirmInput, msgEl) => {
+                if (!form || !passwordInput || !confirmInput) return () => {};
+
+                const clearMatchError = () => {
+                    confirmInput.setCustomValidity('');
+                    if (msgEl) {
+                        msgEl.textContent = '';
+                        msgEl.classList.add('hidden');
+                    }
+                    if (confirmInput.dataset.matchError === 'true') {
+                        delete confirmInput.dataset.matchError;
+                        setFieldErrorState(confirmInput, false);
+                    }
+                };
+
+                passwordInput.addEventListener('input', clearMatchError);
+                confirmInput.addEventListener('input', clearMatchError);
+
+                form.addEventListener('submit', (event) => {
+                    clearMatchError();
+                    if (passwordInput.value !== '' && confirmInput.value !== '' && passwordInput.value !== confirmInput.value) {
+                        const message = 'Konfirmasi kata sandi tidak cocok dengan kata sandi yang dimasukkan.';
+                        confirmInput.setCustomValidity(message);
+                        confirmInput.dataset.matchError = 'true';
+                        setFieldErrorState(confirmInput, true);
+                        if (msgEl) {
+                            msgEl.textContent = message;
+                            msgEl.classList.remove('hidden');
+                        }
+                        event.preventDefault();
+                        confirmInput.focus();
+                    }
+                });
+
+                return clearMatchError;
+            };
+
+            bindPasswordMatchValidation(
+                document.getElementById('form-staf-tambah'),
+                document.getElementById('staf-password'),
+                document.getElementById('staf-password-confirmation'),
+                document.getElementById('staf-password-match-msg')
+            );
+
+            const formPassword = document.getElementById('form-staf-password');
+            const newPwdInput = document.getElementById('staf-new-password');
+            const newPwdConfirmInput = document.getElementById('staf-new-password-confirmation');
+            const newPwdIdInput = document.getElementById('ubah-staf-password-id');
+            const newPwdNamaLabel = document.getElementById('staf-password-nama-label');
+            const newPwdSubmitBtn = document.getElementById('staf-password-submit');
+            const clearNewPwdMatchError = bindPasswordMatchValidation(
+                formPassword,
+                newPwdInput,
+                newPwdConfirmInput,
+                document.getElementById('staf-new-password-match-msg')
+            );
+
+            document.querySelectorAll('[data-edit-staf-password]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (!formPassword) return;
+                    clearModalErrors(formPassword);
+                    clearNewPwdMatchError();
+                    resetPasswordVisibility(formPassword);
+                    formPassword.setAttribute('action', btn.dataset.passwordUrl || '#');
+                    if (newPwdIdInput) newPwdIdInput.value = btn.dataset.id || '';
+                    if (newPwdNamaLabel) newPwdNamaLabel.textContent = btn.dataset.nama || '-';
+                    if (newPwdInput) newPwdInput.value = '';
+                    if (newPwdConfirmInput) newPwdConfirmInput.value = '';
+                    if (newPwdSubmitBtn) newPwdSubmitBtn.disabled = !btn.dataset.id;
+                    window.openOkcekModal?.('modal-staf-password', btn);
+                });
+            });
 
             const formToggle = document.getElementById('form-staf-toggle');
             const titleEl = document.getElementById('modal-staf-konfirmasi-title');

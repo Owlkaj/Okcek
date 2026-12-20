@@ -87,6 +87,12 @@ class StokTransaksiService
                 throw new AuthorizationException('Produk ini bukan milik toko Anda.');
             }
 
+            if (! $produk->isActive()) {
+                throw ValidationException::withMessages([
+                    'produk_id' => ["Produk \"{$produk->nama}\" sedang diarsipkan sehingga tidak bisa menerima transaksi baru."],
+                ]);
+            }
+
             $stokSebelum = (int) $produk->stok_saat_ini;
 
             if ($tipe === TransaksiStok::TIPE_KELUAR && $jumlah > $stokSebelum) {

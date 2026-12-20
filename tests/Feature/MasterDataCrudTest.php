@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Kategori;
 use App\Models\Produk;
 use App\Models\Supplier;
+use App\Models\Toko;
 use App\Models\TransaksiStok;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -67,11 +68,15 @@ class MasterDataCrudTest extends TestCase
             'catatan' => 'Stok awal produk',
         ]);
 
-        // Produk yang sudah punya transaksi tidak boleh dihapus
+        // Produk yang sudah punya transaksi tidak boleh dihapus dan menyarankan fitur Arsipkan
         $this->actingAs($pemilik)
             ->deleteJson("/pemilik/produk/{$produk->id}")
             ->assertUnprocessable()
-            ->assertJsonPath('ok', false);
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath(
+                'message',
+                'Produk "Materai 10.000" sudah memiliki histori transaksi sehingga tidak dapat dihapus. Gunakan fitur Arsipkan untuk menyembunyikannya dari daftar aktif.'
+            );
 
         $this->assertDatabaseHas('produk', ['id' => $produk->id]);
 
@@ -253,6 +258,7 @@ class MasterDataCrudTest extends TestCase
                 'nama' => 'Raka Pratama',
                 'email' => 'raka@okcek.test',
                 'password' => 'rahasia123',
+                'password_confirmation' => 'rahasia123',
             ])
             ->assertRedirect('/pemilik/staf')
             ->assertSessionHas('status');
@@ -310,6 +316,7 @@ class MasterDataCrudTest extends TestCase
                 'nama' => '  Sinta Dewi  ',
                 'email' => '  Sinta.Dewi@Okcek.Test  ',
                 'password' => 'rahasia123',
+                'password_confirmation' => 'rahasia123',
             ])
             ->assertRedirect('/pemilik/staf')
             ->assertSessionHas('status');
@@ -328,6 +335,7 @@ class MasterDataCrudTest extends TestCase
                 'nama' => 'Sinta Duplikat',
                 'email' => 'SINTA.DEWI@OKCEK.TEST',
                 'password' => 'rahasia123',
+                'password_confirmation' => 'rahasia123',
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('email');
@@ -337,11 +345,167 @@ class MasterDataCrudTest extends TestCase
                 'nama' => 'Pemilik Duplikat',
                 'email' => '  PEMILIK@OKCEK.TEST ',
                 'password' => 'rahasia123',
+                'password_confirmation' => 'rahasia123',
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('email');
 
         $this->assertDatabaseCount('users', 2);
+    }
+
+    public function test_pembuatan_staf_menolak_konfirmasi_kata_sandi_kosong_atau_tidak_cocok(): void
+    {
+        $pemilik = User::factory()->pemilik()->create();
+
+        $this->actingAs($pemilik)
+            ->postJson('/pemilik/staf', [
+                'nama' => 'Staf Tanpa Konfirmasi',
+                'email' => 'tanpa.konfirmasi@okcek.test',
+                'password' => 'rahasia123',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('password');
+
+        $this->actingAs($pemilik)
+            ->postJson('/pemilik/staf', [
+                'nama' => 'Staf Beda Sandi',
+                'email' => 'beda.sandi@okcek.test',
+                'password' => 'rahasia123',
+                'password_confirmation' => 'rahasia456',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('password')
+            ->assertJsonPath(
+                'errors.password.0',
+                'Konfirmasi kata sandi tidak cocok dengan kata sandi yang dimasukkan.'
+            );
+
+        $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_ubah_kata_sandi_staf_merotasi_token_menghapus_sesi_dan_menjaga_aturan_bisnis(): void
+    {
+        $pemilik = User::factory()->pemilik()->create();
+        $pemilikLain = User::factory()->pemilik()->create();
+        $staf = User::factory()->create([
+            'nama' => 'Raka Gudang',
+            'password' => 'sandiLama123',
+            'remember_token' => 'token-awal-staf',
+        ]);
+
+        $hashAwal = $staf->password;
+        $tokenAwal = $staf->remember_token;
+
+        // Validasi input kosong, < 8 karakter, dan konfirmasi tidak cocok
+        $this->actingAs($pemilik)
+            ->patchJson("/pemilik/staf/{$staf->id}/password", [
+                'password' => '',
+                'password_confirmation' => '',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('password');
+
+        $this->actingAs($pemilik)
+            ->patchJson("/pemilik/staf/{$staf->id}/password", [
+                'password' => 'pendek',
+                'password_confirmation' => 'pendek',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('password');
+
+        $this->actingAs($pemilik)
+            ->patchJson("/pemilik/staf/{$staf->id}/password", [
+                'password' => 'sandiBaru123',
+                'password_confirmation' => 'sandiBeda123',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('password')
+            ->assertJsonPath(
+                'errors.password.0',
+                'Konfirmasi kata sandi tidak cocok dengan kata sandi yang dimasukkan.'
+            );
+
+        $this->assertSame($hashAwal, $staf->fresh()->password);
+
+        // Menolak ubah kata sandi diri sendiri maupun sesama pemilik satu toko
+        $this->actingAs($pemilik)
+            ->patchJson("/pemilik/staf/{$pemilik->id}/password", [
+                'password' => 'sandiPemilikBaru1',
+                'password_confirmation' => 'sandiPemilikBaru1',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('ok', false);
+
+        $this->actingAs($pemilik)
+            ->patchJson("/pemilik/staf/{$pemilikLain->id}/password", [
+                'password' => 'sandiPemilikLain1',
+                'password_confirmation' => 'sandiPemilikLain1',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('ok', false);
+
+        // Simulasikan sesi aktif milik staf di tabel sessions
+        DB::table('sessions')->insert([
+            'id' => 'sesi-staf-ubah-password',
+            'user_id' => $staf->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'PHPUnit',
+            'payload' => base64_encode('test'),
+            'last_activity' => time(),
+        ]);
+
+        // Berhasil via Web Redirect
+        $webResponse = $this->actingAs($pemilik)
+            ->patch("/pemilik/staf/{$staf->id}/password", [
+                'password' => 'sandiBaru123',
+                'password_confirmation' => 'sandiBaru123',
+            ])
+            ->assertRedirect('/pemilik/staf')
+            ->assertSessionHas('status', 'Kata sandi akun staf "Raka Gudang" berhasil diperbarui.')
+            ->assertSessionHas('saved_row_id', $staf->id);
+
+        $this->assertStringNotContainsString('sandiBaru123', (string) $webResponse->headers->get('Location'));
+        $this->assertStringNotContainsString('sandiBaru123', json_encode(session()->all()) ?: '');
+
+        $stafSetelahWeb = $staf->fresh();
+        $this->assertTrue(Hash::check('sandiBaru123', $stafSetelahWeb->password));
+        $this->assertNotSame($tokenAwal, $stafSetelahWeb->remember_token);
+        $this->assertDatabaseMissing('sessions', ['user_id' => $staf->id]);
+
+        $tokenSetelahWeb = $stafSetelahWeb->remember_token;
+
+        // Simulasikan sesi baru lalu ubah via JSON
+        DB::table('sessions')->insert([
+            'id' => 'sesi-staf-ubah-password-json',
+            'user_id' => $staf->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'PHPUnit',
+            'payload' => base64_encode('test'),
+            'last_activity' => time(),
+        ]);
+
+        $jsonResponse = $this->actingAs($pemilik)
+            ->patchJson("/pemilik/staf/{$staf->id}/password", [
+                'password' => 'sandiJsonBaru456',
+                'password_confirmation' => 'sandiJsonBaru456',
+            ])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'message' => 'Kata sandi akun staf "Raka Gudang" berhasil diperbarui.',
+                'data' => [
+                    'id' => $staf->id,
+                    'nama' => 'Raka Gudang',
+                    'toko_id' => $pemilik->toko_id,
+                ],
+            ]);
+
+        $this->assertStringNotContainsString('sandiJsonBaru456', (string) $jsonResponse->getContent());
+
+        $stafSetelahJson = $staf->fresh();
+        $this->assertTrue(Hash::check('sandiJsonBaru456', $stafSetelahJson->password));
+        $this->assertNotSame($tokenSetelahWeb, $stafSetelahJson->remember_token);
+        $this->assertDatabaseMissing('sessions', ['user_id' => $staf->id]);
     }
 
     public function test_pencarian_master_data_mengescape_wildcard_like_persen_dan_underscore(): void
@@ -435,5 +599,390 @@ class MasterDataCrudTest extends TestCase
             ->assertJsonPath('data.kategoriList.0.nama', 'Rak\\Besi')
             ->assertJsonCount(1, 'data.supplierList')
             ->assertJsonPath('data.supplierList.0.nama', 'Toko\\Sentosa');
+    }
+
+    public function test_cegah_nama_produk_duplikat_case_insensitive_per_toko_dan_boleh_jika_arsip(): void
+    {
+        $tokoA = Toko::factory()->create(['nama' => 'Toko A']);
+        $tokoB = Toko::factory()->create(['nama' => 'Toko B']);
+        $pemilikA = User::factory()->pemilik()->untukToko($tokoA)->create();
+        $pemilikB = User::factory()->pemilik()->untukToko($tokoB)->create();
+        $kategoriA = Kategori::factory()->untukToko($tokoA)->create();
+        $supplierA = Supplier::factory()->untukToko($tokoA)->create();
+        $kategoriB = Kategori::factory()->untukToko($tokoB)->create();
+        $supplierB = Supplier::factory()->untukToko($tokoB)->create();
+
+        // Buat produk pertama di Toko A
+        $this->actingAs($pemilikA)
+            ->postJson('/pemilik/produk', [
+                'nama' => 'Kertas HVS A4',
+                'satuan' => 'rim',
+                'stok_minimum' => 5,
+                'kategori_id' => $kategoriA->id,
+                'supplier_id' => $supplierA->id,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.is_active', true);
+
+        $produkA1 = Produk::query()->untukToko($tokoA->id)->where('nama', 'Kertas HVS A4')->firstOrFail();
+
+        // Duplikat beda huruf kapital & spasi di toko yang sama ditolak 422
+        $this->actingAs($pemilikA)
+            ->postJson('/pemilik/produk', [
+                'nama' => '  kertas hvs a4  ',
+                'satuan' => 'pcs',
+                'stok_minimum' => 2,
+                'kategori_id' => $kategoriA->id,
+                'supplier_id' => $supplierA->id,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('nama')
+            ->assertJsonPath(
+                'errors.nama.0',
+                'Nama produk tersebut sudah terdaftar di daftar produk aktif toko Anda.'
+            );
+
+        // Nama sama dengan produk sendiri saat update tetap boleh
+        $this->actingAs($pemilikA)
+            ->patchJson("/pemilik/produk/{$produkA1->id}", [
+                'nama' => 'Kertas HVS A4',
+                'satuan' => 'rim',
+                'stok_minimum' => 8,
+                'kategori_id' => $kategoriA->id,
+                'supplier_id' => $supplierA->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.stok_minimum', 8);
+
+        // Buat produk lain di Toko A lalu coba rename ke nama produk pertama -> ditolak 422
+        $produkA2 = Produk::factory()->untukToko($tokoA)->create([
+            'nama' => 'Pulpen Gel',
+            'kategori_id' => $kategoriA->id,
+            'supplier_id' => $supplierA->id,
+        ]);
+
+        $this->actingAs($pemilikA)
+            ->patchJson("/pemilik/produk/{$produkA2->id}", [
+                'nama' => '  KERTAS HVS A4 ',
+                'satuan' => 'pcs',
+                'stok_minimum' => 3,
+                'kategori_id' => $kategoriA->id,
+                'supplier_id' => $supplierA->id,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('nama');
+
+        // Nama yang sama di toko berbeda tetap diizinkan
+        $this->actingAs($pemilikB)
+            ->postJson('/pemilik/produk', [
+                'nama' => 'Kertas HVS A4',
+                'satuan' => 'rim',
+                'stok_minimum' => 4,
+                'kategori_id' => $kategoriB->id,
+                'supplier_id' => $supplierB->id,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.toko_id', (int) $tokoB->id);
+
+        // Setelah produk lama di Toko A diarsipkan, boleh buat produk bersih baru bernama sama
+        $this->actingAs($pemilikA)
+            ->patchJson("/pemilik/produk/{$produkA1->id}/status")
+            ->assertOk()
+            ->assertJsonPath('data.is_active', false);
+
+        $this->actingAs($pemilikA)
+            ->postJson('/pemilik/produk', [
+                'nama' => 'Kertas HVS A4',
+                'satuan' => 'rim',
+                'stok_minimum' => 6,
+                'kategori_id' => $kategoriA->id,
+                'supplier_id' => $supplierA->id,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.is_active', true);
+
+        $this->assertSame(2, Produk::query()->untukToko($tokoA->id)->where('nama', 'Kertas HVS A4')->count());
+        $this->assertSame(1, Produk::query()->untukToko($tokoA->id)->aktif()->where('nama', 'Kertas HVS A4')->count());
+    }
+
+    public function test_arsip_dan_pulihkan_produk_menyaring_semua_halaman_dan_melindungi_histori(): void
+    {
+        $pemilik = User::factory()->pemilik()->create();
+        $staf = User::factory()->create();
+        $kategori = Kategori::factory()->create(['nama' => 'Dokumen']);
+        $supplier = Supplier::factory()->create(['nama' => 'Agen Pos']);
+
+        $produkAktif = Produk::factory()->create([
+            'nama' => 'Amplop Putih',
+            'stok_saat_ini' => 2,
+            'stok_minimum' => 10,
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $supplier->id,
+        ]);
+
+        $produkArsip = Produk::factory()->create([
+            'nama' => 'Materai Lama',
+            'stok_saat_ini' => 5,
+            'stok_minimum' => 10,
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $supplier->id,
+        ]);
+
+        $transaksiLama = TransaksiStok::factory()->create([
+            'produk_id' => $produkArsip->id,
+            'user_id' => $staf->id,
+            'tipe' => TransaksiStok::TIPE_MASUK,
+            'jumlah' => 5,
+            'tanggal' => now('Asia/Jakarta')->toDateString(),
+        ]);
+
+        // Arsipkan via Web Redirect (default status=aktif)
+        $this->actingAs($pemilik)
+            ->patch("/pemilik/produk/{$produkArsip->id}/status")
+            ->assertRedirect('/pemilik/master-data?tab=produk&status=aktif')
+            ->assertSessionHas(
+                'status',
+                'Produk "Materai Lama" berhasil diarsipkan dan disembunyikan dari daftar aktif.'
+            )
+            ->assertSessionHas('saved_row_id', $produkArsip->id);
+
+        $this->assertFalse($produkArsip->fresh()->is_active);
+
+        // Master Data: default hanya aktif, ?status=arsip hanya arsip, ?status=semua keduanya
+        $this->actingAs($pemilik)
+            ->getJson('/pemilik/master-data')
+            ->assertOk()
+            ->assertJsonPath('data.status', 'aktif')
+            ->assertJsonPath('data.counts.produk', 1)
+            ->assertJsonPath('data.counts.produk_arsip', 1)
+            ->assertJsonCount(1, 'data.produkList')
+            ->assertJsonPath('data.produkList.0.id', $produkAktif->id)
+            ->assertJsonPath('data.produkList.0.is_active', true);
+
+        $this->actingAs($pemilik)
+            ->getJson('/pemilik/master-data?status=arsip')
+            ->assertOk()
+            ->assertJsonPath('data.status', 'arsip')
+            ->assertJsonCount(1, 'data.produkList')
+            ->assertJsonPath('data.produkList.0.id', $produkArsip->id)
+            ->assertJsonPath('data.produkList.0.is_active', false);
+
+        $this->actingAs($pemilik)
+            ->getJson('/pemilik/master-data?status=semua')
+            ->assertOk()
+            ->assertJsonPath('data.status', 'semua')
+            ->assertJsonCount(2, 'data.produkList');
+
+        // /stok hanya menampilkan produk aktif dan jumlah kategori hanya menghitung aktif
+        $this->actingAs($staf)
+            ->getJson('/stok')
+            ->assertOk()
+            ->assertJsonPath('data.total_produk', 1)
+            ->assertJsonPath('data.kategoriList.0.jumlah_produk', 1)
+            ->assertJsonCount(1, 'data.produkList')
+            ->assertJsonPath('data.produkList.0.id', $produkAktif->id);
+
+        // /pemilik/dasbor dan /pemilik/daftar-belanja tidak menampilkan produk arsip
+        $this->actingAs($pemilik)
+            ->getJson('/pemilik/dasbor')
+            ->assertOk()
+            ->assertJsonPath('data.kpi.total_produk_aktif', 1)
+            ->assertJsonCount(1, 'data.prediksiList')
+            ->assertJsonPath('data.prediksiList.0.produk_id', $produkAktif->id)
+            ->assertJsonCount(1, 'data.produkOptions')
+            ->assertJsonPath('data.produkOptions.0.id', $produkAktif->id);
+
+        $this->actingAs($pemilik)
+            ->getJson('/pemilik/daftar-belanja?hari=7')
+            ->assertOk()
+            ->assertJsonPath('data.ringkasanTotal.jumlah_produk', 1)
+            ->assertJsonCount(1, 'data.grupSupplier.0.items')
+            ->assertJsonPath('data.grupSupplier.0.items.0.produk_id', $produkAktif->id);
+
+        // Transaksi stok baru untuk produk arsip ditolak 422
+        $this->actingAs($staf)
+            ->postJson('/transaksi-stok', [
+                'produk_id' => $produkArsip->id,
+                'tipe' => TransaksiStok::TIPE_MASUK,
+                'jumlah' => 3,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('produk_id')
+            ->assertJsonPath(
+                'errors.produk_id.0',
+                'Produk "Materai Lama" sedang diarsipkan sehingga tidak bisa menerima transaksi baru.'
+            );
+
+        $this->assertSame(5, $produkArsip->fresh()->stok_saat_ini);
+
+        // Koreksi transaksi lama pada produk arsip tetap diperbolehkan untuk audit
+        $this->actingAs($pemilik)
+            ->patchJson("/pemilik/transaksi/{$transaksiLama->id}", [
+                'jumlah' => 6,
+                'catatan' => 'Koreksi histori arsip',
+                'alasan' => 'Penyesuaian catatan lama',
+            ])
+            ->assertOk();
+
+        $this->assertSame(6, $produkArsip->fresh()->stok_saat_ini);
+
+        // /riwayat tetap menampilkan produk arsip beserta seluruh transaksinya
+        $this->actingAs($pemilik)
+            ->getJson("/riwayat?produk_id={$produkArsip->id}")
+            ->assertOk()
+            ->assertJsonCount(2, 'data.produkList')
+            ->assertJsonPath('data.produkTerpilih.id', $produkArsip->id)
+            ->assertJsonPath('data.produkTerpilih.is_active', false)
+            ->assertJsonCount(1, 'data.transaksiList')
+            ->assertJsonPath('data.transaksiList.0.id', $transaksiLama->id);
+
+        // Pulihkan via JSON 200
+        $this->actingAs($pemilik)
+            ->patchJson("/pemilik/produk/{$produkArsip->id}/status")
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'message' => 'Produk "Materai Lama" berhasil dipulihkan ke daftar produk aktif.',
+                'data' => [
+                    'id' => $produkArsip->id,
+                    'nama' => 'Materai Lama',
+                    'is_active' => true,
+                    'toko_id' => $pemilik->toko_id,
+                ],
+            ]);
+
+        $this->assertTrue($produkArsip->fresh()->is_active);
+        $this->actingAs($staf)
+            ->getJson('/stok')
+            ->assertOk()
+            ->assertJsonPath('data.total_produk', 2);
+    }
+
+    public function test_pulihkan_produk_arsip_ditolak_bila_bentrok_nama_aktif_dan_edit_metadata_tetap_diizinkan(): void
+    {
+        $pemilik = User::factory()->pemilik()->create();
+        $kategori = Kategori::factory()->create(['nama' => 'ATK']);
+        $supplier = Supplier::factory()->create(['nama' => 'Sumber Jaya']);
+
+        // Produk lama diarsipkan dengan nama punya spasi & beda kapital
+        $produkArsip = Produk::factory()->create([
+            'nama' => '  Kertas HVS A4  ',
+            'satuan' => 'rim',
+            'stok_saat_ini' => 5,
+            'stok_minimum' => 2,
+            'is_active' => false,
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $supplier->id,
+        ]);
+
+        // Produk aktif baru dengan nama sama (case-insensitive & trimmed)
+        Produk::factory()->create([
+            'nama' => 'kertas hvs a4',
+            'satuan' => 'rim',
+            'stok_saat_ini' => 10,
+            'stok_minimum' => 3,
+            'is_active' => true,
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $supplier->id,
+        ]);
+
+        $expectedMessage = 'Produk "  Kertas HVS A4  " tidak dapat dipulihkan karena sudah ada produk aktif lain dengan nama yang sama. Ubah nama salah satu produk terlebih dahulu.';
+
+        // Restore via JSON ditolak 422 dan status tetap arsip
+        $this->actingAs($pemilik)
+            ->patchJson("/pemilik/produk/{$produkArsip->id}/status", ['status' => 'arsip'])
+            ->assertUnprocessable()
+            ->assertJson([
+                'ok' => false,
+                'message' => $expectedMessage,
+                'errors' => [
+                    'produk' => [$expectedMessage],
+                ],
+            ]);
+
+        $this->assertFalse($produkArsip->fresh()->is_active);
+
+        // Restore via Web ditolak (redirect + error_banner) dan mempertahankan filter status=arsip
+        $this->actingAs($pemilik)
+            ->patch("/pemilik/produk/{$produkArsip->id}/status", ['status' => 'arsip'])
+            ->assertRedirect('/pemilik/master-data?tab=produk&status=arsip')
+            ->assertSessionHas('error_banner', $expectedMessage);
+
+        $this->assertFalse($produkArsip->fresh()->is_active);
+
+        // Update metadata produk arsip tetap diizinkan meski namanya sama dengan produk aktif baru
+        $this->actingAs($pemilik)
+            ->patchJson("/pemilik/produk/{$produkArsip->id}", [
+                'nama' => 'Kertas HVS A4',
+                'satuan' => 'rim',
+                'stok_minimum' => 7,
+                'kategori_id' => $kategori->id,
+                'supplier_id' => $supplier->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.stok_minimum', 7)
+            ->assertJsonPath('data.is_active', false);
+
+        // Masih ditolak dipulihkan karena nama masih bentrok dengan produk aktif
+        $this->actingAs($pemilik)
+            ->patchJson("/pemilik/produk/{$produkArsip->id}/status")
+            ->assertUnprocessable()
+            ->assertJsonPath('ok', false);
+
+        $this->assertFalse($produkArsip->fresh()->is_active);
+
+        // Setelah nama produk arsip diganti menjadi unik, pemulihan diizinkan
+        $this->actingAs($pemilik)
+            ->patchJson("/pemilik/produk/{$produkArsip->id}", [
+                'nama' => 'Kertas HVS A4 Lama',
+                'satuan' => 'rim',
+                'stok_minimum' => 7,
+                'kategori_id' => $kategori->id,
+                'supplier_id' => $supplier->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.nama', 'Kertas HVS A4 Lama');
+
+        $this->actingAs($pemilik)
+            ->patch("/pemilik/produk/{$produkArsip->id}/status", ['status' => 'arsip'])
+            ->assertRedirect('/pemilik/master-data?tab=produk&status=arsip')
+            ->assertSessionHas(
+                'status',
+                'Produk "Kertas HVS A4 Lama" berhasil dipulihkan ke daftar produk aktif.'
+            );
+
+        $this->assertTrue($produkArsip->fresh()->is_active);
+    }
+
+    public function test_redirect_toggle_status_produk_mempertahankan_filter_dan_fallback_aktif(): void
+    {
+        $pemilik = User::factory()->pemilik()->create();
+        $kategori = Kategori::factory()->create();
+        $supplier = Supplier::factory()->create();
+
+        $produk = Produk::factory()->create([
+            'nama' => 'Stapler Kantor',
+            'is_active' => true,
+            'kategori_id' => $kategori->id,
+            'supplier_id' => $supplier->id,
+        ]);
+
+        // Arsipkan dari filter status=semua -> redirect mempertahankan status=semua
+        $this->actingAs($pemilik)
+            ->patch("/pemilik/produk/{$produk->id}/status", ['status' => 'semua'])
+            ->assertRedirect('/pemilik/master-data?tab=produk&status=semua');
+        $this->assertFalse($produk->fresh()->is_active);
+
+        // Pulihkan dari filter status=arsip -> redirect mempertahankan status=arsip
+        $this->actingAs($pemilik)
+            ->patch("/pemilik/produk/{$produk->id}/status", ['status' => 'arsip'])
+            ->assertRedirect('/pemilik/master-data?tab=produk&status=arsip');
+        $this->assertTrue($produk->fresh()->is_active);
+
+        // Nilai status tidak valid -> fallback ke status=aktif
+        $this->actingAs($pemilik)
+            ->patch("/pemilik/produk/{$produk->id}/status", ['status' => 'tidak-valid'])
+            ->assertRedirect('/pemilik/master-data?tab=produk&status=aktif');
+        $this->assertFalse($produk->fresh()->is_active);
     }
 }

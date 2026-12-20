@@ -38,6 +38,7 @@ class ProdukController extends Controller
                 'satuan' => $validated['satuan'],
                 'stok_saat_ini' => $stokAwal,
                 'stok_minimum' => (int) $validated['stok_minimum'],
+                'is_active' => true,
                 'kategori_id' => (int) $validated['kategori_id'],
                 'supplier_id' => (int) $validated['supplier_id'],
             ]);
@@ -99,13 +100,70 @@ class ProdukController extends Controller
     }
 
     /**
+     * Mengarsipkan atau memulihkan produk tanpa menghapus histori transaksi.
+     */
+    public function toggleStatus(Request $request, Produk $produk): JsonResponse|RedirectResponse
+    {
+        Gate::authorize('toggleStatus', $produk);
+
+        $rawStatus = $request->input('status', 'aktif');
+        $returnStatus = in_array($rawStatus, ['aktif', 'arsip', 'semua'], true) ? $rawStatus : 'aktif';
+
+        if (! $produk->isActive()) {
+            $normalizedNama = mb_strtolower(trim($produk->nama));
+
+            $duplikatAktif = Produk::query()
+                ->untukToko((int) $produk->toko_id)
+                ->aktif()
+                ->whereRaw('LOWER(TRIM(nama)) = ?', [$normalizedNama])
+                ->whereKeyNot($produk->id)
+                ->exists();
+
+            if ($duplikatAktif) {
+                $blockedMessage = "Produk \"{$produk->nama}\" tidak dapat dipulihkan karena sudah ada produk aktif lain dengan nama yang sama. Ubah nama salah satu produk terlebih dahulu.";
+
+                return $this->respondBusinessError(
+                    $request,
+                    'pemilik.master-data',
+                    $blockedMessage,
+                    ['produk' => [$blockedMessage]],
+                    422,
+                    ['tab' => 'produk', 'status' => $returnStatus]
+                );
+            }
+        }
+
+        $produk->is_active = ! $produk->is_active;
+        $produk->save();
+
+        $message = $produk->is_active
+            ? "Produk \"{$produk->nama}\" berhasil dipulihkan ke daftar produk aktif."
+            : "Produk \"{$produk->nama}\" berhasil diarsipkan dan disembunyikan dari daftar aktif.";
+
+        return $this->respondSuccess(
+            $request,
+            'pemilik.master-data',
+            $message,
+            [
+                'id' => (int) $produk->id,
+                'nama' => $produk->nama,
+                'is_active' => (bool) $produk->is_active,
+                'toko_id' => (int) $produk->toko_id,
+            ],
+            200,
+            ['tab' => 'produk', 'status' => $returnStatus],
+            ['saved_row_id' => $produk->id]
+        );
+    }
+
+    /**
      * Menghapus produk apabila belum memiliki riwayat transaksi maupun log audit.
      */
     public function destroy(Request $request, Produk $produk): JsonResponse|RedirectResponse
     {
         Gate::authorize('delete', $produk);
 
-        $blockedMessage = "Produk \"{$produk->nama}\" sudah memiliki histori transaksi sehingga tidak dapat dihapus.";
+        $blockedMessage = "Produk \"{$produk->nama}\" sudah memiliki histori transaksi sehingga tidak dapat dihapus. Gunakan fitur Arsipkan untuk menyembunyikannya dari daftar aktif.";
 
         if ($produk->transaksiStok()->exists() || $produk->logTransaksi()->exists()) {
             return $this->respondBusinessError(

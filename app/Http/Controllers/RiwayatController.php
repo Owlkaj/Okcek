@@ -26,7 +26,7 @@ class RiwayatController extends Controller
         $produkList = Produk::query()
             ->untukToko($tokoId)
             ->orderBy('nama')
-            ->get(['id', 'nama', 'satuan', 'stok_saat_ini', 'stok_minimum']);
+            ->get(['id', 'nama', 'satuan', 'stok_saat_ini', 'stok_minimum', 'is_active']);
 
         ['produkId' => $produkId, 'tipe' => $tipe] = $this->resolveFilters(
             $request,
@@ -73,6 +73,7 @@ class RiwayatController extends Controller
                 'satuan' => $selectedProduk->satuan,
                 'stok_saat_ini' => (int) $selectedProduk->stok_saat_ini,
                 'stok_minimum' => (int) $selectedProduk->stok_minimum,
+                'is_active' => (bool) $selectedProduk->is_active,
                 'total_keluar_30h' => $totalKeluar30h,
                 'saldo_cocok_ledger' => $saldoCocokLedger,
             ];
@@ -146,6 +147,7 @@ class RiwayatController extends Controller
                         'id' => (int) $produk->id,
                         'nama' => $produk->nama,
                         'satuan' => $produk->satuan,
+                        'is_active' => (bool) $produk->is_active,
                     ])->values(),
                     'produkTerpilih' => $produkTerpilihPayload,
                     'transaksiList' => $transaksiList->map(fn (TransaksiStok $transaksi): array => [

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Pemilik;
 use App\Http\Controllers\Concerns\RespondsWithWebOrJson;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pemilik\StoreStafRequest;
+use App\Http\Requests\Pemilik\UpdateStafPasswordRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -12,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class StafController extends Controller
@@ -132,6 +134,50 @@ class StafController extends Controller
                 'id' => $user->id,
                 'nama' => $user->nama,
                 'is_active' => $user->is_active,
+                'toko_id' => $user->toko_id,
+            ],
+            200,
+            [],
+            ['saved_row_id' => $user->id]
+        );
+    }
+
+    /**
+     * Memperbarui kata sandi akun staf, merotasi remember_token, dan menghapus sesi DB milik staf (FR-10).
+     */
+    public function updatePassword(UpdateStafPasswordRequest $request, User $user): JsonResponse|RedirectResponse
+    {
+        Gate::authorize('updatePassword', $user);
+
+        if ($user->id === $request->user()->id || $user->isPemilik()) {
+            $message = 'Kata sandi akun Pemilik Toko atau akun Anda sendiri tidak dapat diubah melalui menu akun staf.';
+
+            return $this->respondBusinessError(
+                $request,
+                'pemilik.staf.index',
+                $message,
+                ['user' => [$message]],
+                422
+            );
+        }
+
+        $validated = $request->validated();
+
+        $user->password = $validated['password'];
+        $user->setRememberToken(Str::random(60));
+        $user->save();
+
+        if (Schema::hasTable('sessions')) {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
+
+        return $this->respondSuccess(
+            $request,
+            'pemilik.staf.index',
+            "Kata sandi akun staf \"{$user->nama}\" berhasil diperbarui.",
+            [
+                'id' => $user->id,
+                'nama' => $user->nama,
                 'toko_id' => $user->toko_id,
             ],
             200,

@@ -178,6 +178,7 @@ class PrediksiStokService
     {
         return Produk::query()
             ->untukToko($tokoId)
+            ->aktif()
             ->orderBy('nama')
             ->get(['id', 'nama', 'satuan', 'stok_saat_ini'])
             ->map(fn (Produk $produk): array => [
@@ -224,6 +225,7 @@ class PrediksiStokService
 
         $produkList = Produk::query()
             ->untukToko($tokoId)
+            ->aktif()
             ->orderBy('nama')
             ->get();
 

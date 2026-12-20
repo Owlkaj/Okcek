@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Pemilik;
 
 use App\Http\Requests\Pemilik\Concerns\HasProdukValidation;
+use App\Models\Produk;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateProdukRequest extends FormRequest
@@ -22,10 +23,14 @@ class UpdateProdukRequest extends FormRequest
     /**
      * Aturan validasi pembaruan metadata produk (FR-02).
      *
-     * @return array<string, array<int, string>>
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
-        return $this->baseProdukRules();
+        $produk = $this->route('produk');
+        $ignoreProdukId = $produk instanceof Produk ? (int) $produk->id : null;
+        $cekDuplikatNama = ! ($produk instanceof Produk) || $produk->isActive();
+
+        return $this->baseProdukRules($ignoreProdukId, $cekDuplikatNama);
     }
 }

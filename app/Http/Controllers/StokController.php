@@ -24,7 +24,7 @@ class StokController extends Controller
 
         $kategoriList = Kategori::query()
             ->untukToko($tokoId)
-            ->withCount(['produk' => fn ($query) => $query->untukToko($tokoId)])
+            ->withCount(['produk' => fn ($query) => $query->untukToko($tokoId)->aktif()])
             ->orderBy('nama')
             ->get();
 
@@ -37,6 +37,7 @@ class StokController extends Controller
 
         $produkList = Produk::query()
             ->untukToko($tokoId)
+            ->aktif()
             ->with(['kategori:id,nama', 'supplier:id,nama'])
             ->when($kategoriId !== null, fn ($query) => $query->where('kategori_id', $kategoriId))
             ->when($searchPattern !== null, fn ($query) => $query->whereRaw($this->likeClause(), [$searchPattern]))
@@ -45,7 +46,7 @@ class StokController extends Controller
 
         $totalProduk = ($kategoriId === null && $searchPattern === null)
             ? $produkList->count()
-            : Produk::query()->untukToko($tokoId)->count();
+            : Produk::query()->untukToko($tokoId)->aktif()->count();
 
         if ($request->expectsJson()) {
             return response()->json([

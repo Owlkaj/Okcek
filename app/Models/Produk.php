@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\MilikToko;
 use Database\Factories\ProdukFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +31,7 @@ class Produk extends Model
         'satuan',
         'stok_saat_ini',
         'stok_minimum',
+        'is_active',
         'kategori_id',
         'supplier_id',
     ];
@@ -45,6 +47,7 @@ class Produk extends Model
             'toko_id' => 'integer',
             'stok_saat_ini' => 'integer',
             'stok_minimum' => 'integer',
+            'is_active' => 'boolean',
             'kategori_id' => 'integer',
             'supplier_id' => 'integer',
         ];
@@ -88,6 +91,36 @@ class Produk extends Model
     public function logTransaksi(): HasMany
     {
         return $this->hasMany(LogTransaksi::class, 'produk_id');
+    }
+
+    /**
+     * Membatasi query hanya pada produk aktif (belum diarsipkan).
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeAktif(Builder $query): Builder
+    {
+        return $query->where('is_active', true);
+    }
+
+    /**
+     * Membatasi query hanya pada produk yang sedang diarsipkan.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeArsip(Builder $query): Builder
+    {
+        return $query->where('is_active', false);
+    }
+
+    /**
+     * Menentukan apakah produk berstatus aktif dan tampil di alur operasional.
+     */
+    public function isActive(): bool
+    {
+        return (bool) $this->is_active;
     }
 
     /**

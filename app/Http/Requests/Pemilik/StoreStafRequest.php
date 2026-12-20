@@ -44,7 +44,7 @@ class StoreStafRequest extends FormRequest
         return [
             'nama' => ['required', 'string', 'max:150'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
         ];
     }
 
@@ -61,6 +61,7 @@ class StoreStafRequest extends FormRequest
             'email.unique' => 'Email tersebut sudah terdaftar pada sistem.',
             'password.required' => 'Kata sandi awal staf wajib diisi.',
             'password.min' => 'Kata sandi minimal terdiri dari 8 karakter.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok dengan kata sandi yang dimasukkan.',
         ];
     }
 }

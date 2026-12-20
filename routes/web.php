@@ -46,6 +46,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::patch('/produk/{produk}', [ProdukController::class, 'update'])
             ->where('produk', '[0-9]{1,18}')
             ->name('produk.update');
+        Route::patch('/produk/{produk}/status', [ProdukController::class, 'toggleStatus'])
+            ->where('produk', '[0-9]{1,18}')
+            ->name('produk.toggle-status');
         Route::delete('/produk/{produk}', [ProdukController::class, 'destroy'])
             ->where('produk', '[0-9]{1,18}')
             ->name('produk.destroy');
@@ -80,6 +83,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::patch('/staf/{user}/status', [StafController::class, 'toggleStatus'])
             ->where('user', '[0-9]{1,18}')
             ->name('staf.toggle-status');
+        Route::patch('/staf/{user}/password', [StafController::class, 'updatePassword'])
+            ->where('user', '[0-9]{1,18}')
+            ->name('staf.update-password');
     });
 });
 

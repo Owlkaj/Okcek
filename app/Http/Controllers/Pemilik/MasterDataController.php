@@ -29,6 +29,10 @@ class MasterDataController extends Controller
             ? (string) $request->query('tab')
             : 'produk';
 
+        $status = in_array($request->query('status'), ['aktif', 'arsip', 'semua'], true)
+            ? (string) $request->query('status')
+            : 'aktif';
+
         $q = $this->normalizeSearchQuery($request->query('q', ''), 100);
         $searchPattern = $this->buildLikePattern($q);
         $likeNamaClause = $this->likeClause();
@@ -36,6 +40,8 @@ class MasterDataController extends Controller
 
         $produkList = Produk::query()
             ->untukToko($tokoId)
+            ->when($status === 'aktif', fn ($query) => $query->aktif())
+            ->when($status === 'arsip', fn ($query) => $query->arsip())
             ->with(['kategori:id,nama', 'supplier:id,nama'])
             ->withCount([
                 'transaksiStok' => fn ($query) => $query->untukToko($tokoId),
@@ -79,17 +85,24 @@ class MasterDataController extends Controller
             ->orderBy('nama')
             ->get();
 
-        $counts = $searchPattern === null
-            ? [
-                'produk' => $produkList->count(),
-                'kategori' => $kategoriList->count(),
-                'supplier' => $supplierList->count(),
-            ]
-            : [
-                'produk' => Produk::query()->untukToko($tokoId)->count(),
-                'kategori' => Kategori::query()->untukToko($tokoId)->count(),
-                'supplier' => Supplier::query()->untukToko($tokoId)->count(),
-            ];
+        $jumlahProdukAktif = ($searchPattern === null && $status === 'aktif')
+            ? $produkList->count()
+            : Produk::query()->untukToko($tokoId)->aktif()->count();
+
+        $jumlahProdukArsip = ($searchPattern === null && $status === 'arsip')
+            ? $produkList->count()
+            : Produk::query()->untukToko($tokoId)->arsip()->count();
+
+        $counts = [
+            'produk' => $jumlahProdukAktif,
+            'produk_arsip' => $jumlahProdukArsip,
+            'kategori' => $searchPattern === null
+                ? $kategoriList->count()
+                : Kategori::query()->untukToko($tokoId)->count(),
+            'supplier' => $searchPattern === null
+                ? $supplierList->count()
+                : Supplier::query()->untukToko($tokoId)->count(),
+        ];
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -97,6 +110,7 @@ class MasterDataController extends Controller
                 'message' => 'Data master toko berhasil dimuat.',
                 'data' => [
                     'tab' => $tab,
+                    'status' => $status,
                     'q' => $q,
                     'counts' => $counts,
                     'produkList' => $produkList->map(fn (Produk $produk): array => [
@@ -105,6 +119,7 @@ class MasterDataController extends Controller
                         'satuan' => $produk->satuan,
                         'stok_saat_ini' => $produk->stok_saat_ini,
                         'stok_minimum' => $produk->stok_minimum,
+                        'is_active' => (bool) $produk->is_active,
                         'is_di_bawah_minimum' => (bool) $produk->getAttribute('is_di_bawah_minimum'),
                         'kategori' => $produk->kategori ? [
                             'id' => $produk->kategori->id,
@@ -134,6 +149,7 @@ class MasterDataController extends Controller
         return view('pemilik.master-data', [
             'activeMenu' => 'master',
             'tab' => $tab,
+            'status' => $status,
             'q' => $q,
             'counts' => $counts,
             'produkList' => $produkList,

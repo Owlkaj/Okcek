@@ -226,7 +226,7 @@ class MultiTokoIsolationTest extends TestCase
         $this->actingAs($pemilikA)
             ->getJson('/pemilik/master-data')
             ->assertOk()
-            ->assertJsonPath('data.counts', ['produk' => 1, 'kategori' => 1, 'supplier' => 1])
+            ->assertJsonPath('data.counts', ['produk' => 1, 'produk_arsip' => 0, 'kategori' => 1, 'supplier' => 1])
             ->assertJsonCount(1, 'data.produkList')
             ->assertJsonPath('data.produkList.0.nama', 'Pulpen A')
             ->assertJsonCount(1, 'data.kategoriList')
@@ -237,7 +237,7 @@ class MultiTokoIsolationTest extends TestCase
         $this->actingAs($pemilikB)
             ->getJson('/pemilik/master-data')
             ->assertOk()
-            ->assertJsonPath('data.counts', ['produk' => 1, 'kategori' => 1, 'supplier' => 1])
+            ->assertJsonPath('data.counts', ['produk' => 1, 'produk_arsip' => 0, 'kategori' => 1, 'supplier' => 1])
             ->assertJsonPath('data.produkList.0.nama', 'Pulpen B')
             ->assertJsonPath('data.supplierList.0.nama', 'Supplier B');
 
@@ -518,6 +518,12 @@ class MultiTokoIsolationTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($pemilikA)
+            ->patchJson("/pemilik/produk/{$produkB->id}/status")
+            ->assertForbidden();
+
+        $this->assertTrue($produkB->fresh()->is_active);
+
+        $this->actingAs($pemilikA)
             ->deleteJson("/pemilik/produk/{$produkB->id}")
             ->assertForbidden();
 
@@ -537,9 +543,20 @@ class MultiTokoIsolationTest extends TestCase
             ->deleteJson("/pemilik/supplier/{$supplierB->id}")
             ->assertForbidden();
 
+        $passwordAwalStafB = $stafB->password;
+
         $this->actingAs($pemilikA)
             ->patchJson("/pemilik/staf/{$stafB->id}/status")
             ->assertForbidden();
+
+        $this->actingAs($pemilikA)
+            ->patchJson("/pemilik/staf/{$stafB->id}/password", [
+                'password' => 'sandiDiretas123',
+                'password_confirmation' => 'sandiDiretas123',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame($passwordAwalStafB, $stafB->fresh()->password);
 
         $this->actingAs($pemilikA)
             ->patchJson("/pemilik/transaksi/{$transaksiB->id}", [
@@ -604,6 +621,7 @@ class MultiTokoIsolationTest extends TestCase
                 'nama' => 'Staf Baru Toko A',
                 'email' => 'staf.baru.tokoa@okcek.test',
                 'password' => 'rahasia123',
+                'password_confirmation' => 'rahasia123',
             ])
             ->assertCreated()
             ->assertJsonPath('data.toko_id', (int) $tokoA->id);
@@ -675,7 +693,7 @@ class MultiTokoIsolationTest extends TestCase
         $this->actingAs($pemilikA)
             ->getJson('/pemilik/master-data?q=Pulpen')
             ->assertOk()
-            ->assertJsonPath('data.counts', ['produk' => 1, 'kategori' => 1, 'supplier' => 1])
+            ->assertJsonPath('data.counts', ['produk' => 1, 'produk_arsip' => 0, 'kategori' => 1, 'supplier' => 1])
             ->assertJsonCount(1, 'data.produkList')
             ->assertJsonPath('data.produkList.0.nama', 'Pulpen A')
             ->assertJsonCount(0, 'data.kategoriList')

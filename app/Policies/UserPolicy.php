@@ -30,4 +30,13 @@ class UserPolicy
         return $user->isPemilik()
             && (int) $user->toko_id === (int) $target->toko_id;
     }
+
+    /**
+     * Hanya Pemilik Toko pemilik akun staf tersebut yang dapat mengubah kata sandinya (FR-10).
+     */
+    public function updatePassword(User $user, User $target): bool
+    {
+        return $user->isPemilik()
+            && (int) $user->toko_id === (int) $target->toko_id;
+    }
 }

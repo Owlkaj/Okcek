@@ -46,7 +46,7 @@ class SecurityAndRbacAuditTest extends TestCase
                 $ownerRouteNames[] = $route->getName();
             }
         }
-        $this->assertCount(17, $ownerRouteNames);
+        $this->assertCount(19, $ownerRouteNames);
 
         $ownerRequests = [
             ['GET', '/pemilik/dasbor', []],
@@ -66,6 +66,7 @@ class SecurityAndRbacAuditTest extends TestCase
                 'kategori_id' => $kategori->id,
                 'supplier_id' => $supplier->id,
             ]],
+            ['PATCH', "/pemilik/produk/{$produk->id}/status", []],
             ['DELETE', "/pemilik/produk/{$produk->id}", []],
             ['POST', '/pemilik/kategori', ['nama' => 'Kategori Ilegal']],
             ['PATCH', "/pemilik/kategori/{$kategori->id}", ['nama' => 'Kategori Diubah Staf']],
@@ -78,8 +79,13 @@ class SecurityAndRbacAuditTest extends TestCase
                 'nama' => 'Staf Ilegal',
                 'email' => 'ilegal.staf@okcek.test',
                 'password' => 'password123',
+                'password_confirmation' => 'password123',
             ]],
             ['PATCH', "/pemilik/staf/{$stafLain->id}/status", []],
+            ['PATCH', "/pemilik/staf/{$stafLain->id}/password", [
+                'password' => 'passwordBaru123',
+                'password_confirmation' => 'passwordBaru123',
+            ]],
             ['PATCH', "/pemilik/transaksi/{$transaksi->id}", ['jumlah' => 10, 'alasan' => 'Audit']],
             ['DELETE', "/pemilik/transaksi/{$transaksi->id}", ['alasan' => 'Audit']],
         ];
@@ -146,6 +152,7 @@ class SecurityAndRbacAuditTest extends TestCase
             ['GET', '/pemilik/master-data', []],
             ['POST', '/pemilik/produk', []],
             ['PATCH', "/pemilik/produk/{$produk->id}", []],
+            ['PATCH', "/pemilik/produk/{$produk->id}/status", []],
             ['DELETE', "/pemilik/produk/{$produk->id}", []],
             ['POST', '/pemilik/kategori', []],
             ['PATCH', "/pemilik/kategori/{$kategori->id}", []],
@@ -156,6 +163,7 @@ class SecurityAndRbacAuditTest extends TestCase
             ['GET', '/pemilik/staf', []],
             ['POST', '/pemilik/staf', []],
             ['PATCH', "/pemilik/staf/{$staf->id}/status", []],
+            ['PATCH', "/pemilik/staf/{$staf->id}/password", []],
             ['PATCH', "/pemilik/transaksi/{$transaksi->id}", []],
             ['DELETE', "/pemilik/transaksi/{$transaksi->id}", []],
         ];
@@ -209,9 +217,19 @@ class SecurityAndRbacAuditTest extends TestCase
         // 404 HTML & JSON (termasuk parameter non-numerik dan ID > 18 digit untuk proteksi PostgreSQL bigint)
         $res404Html = $this->actingAs($pemilik)->get('/halaman-audit-tidak-ada')->assertNotFound();
         $res404Produk = $this->actingAs($pemilik)->delete('/pemilik/produk/bukan-angka')->assertNotFound();
+        $res404ProdukStatus = $this->actingAs($pemilik)->patch('/pemilik/produk/bukan-angka/status')->assertNotFound();
+        $res404OverflowProdukStatus = $this->actingAs($pemilik)->patch('/pemilik/produk/9999999999999999999/status')->assertNotFound();
         $res404Kategori = $this->actingAs($pemilik)->patch('/pemilik/kategori/bukan-angka', ['nama' => 'X'])->assertNotFound();
         $res404Supplier = $this->actingAs($pemilik)->delete('/pemilik/supplier/bukan-angka')->assertNotFound();
         $res404Staf = $this->actingAs($pemilik)->patch('/pemilik/staf/bukan-angka/status')->assertNotFound();
+        $res404StafPassword = $this->actingAs($pemilik)->patch('/pemilik/staf/bukan-angka/password', [
+            'password' => 'sandiBaru123',
+            'password_confirmation' => 'sandiBaru123',
+        ])->assertNotFound();
+        $res404OverflowStafPassword = $this->actingAs($pemilik)->patch('/pemilik/staf/9999999999999999999/password', [
+            'password' => 'sandiBaru123',
+            'password_confirmation' => 'sandiBaru123',
+        ])->assertNotFound();
         $res404OverflowId = $this->actingAs($pemilik)->delete('/pemilik/produk/9999999999999999999')->assertNotFound();
         $res404OverflowTransaksi = $this->actingAs($pemilik)->patch('/pemilik/transaksi/9999999999999999999', ['jumlah' => 1, 'alasan' => 'Audit'])->assertNotFound();
         $res404Json = $this->actingAs($pemilik)->deleteJson('/pemilik/produk/999999')->assertNotFound();
@@ -250,9 +268,13 @@ class SecurityAndRbacAuditTest extends TestCase
             $res403Json->getContent(),
             $res404Html->getContent(),
             $res404Produk->getContent(),
+            $res404ProdukStatus->getContent(),
+            $res404OverflowProdukStatus->getContent(),
             $res404Kategori->getContent(),
             $res404Supplier->getContent(),
             $res404Staf->getContent(),
+            $res404StafPassword->getContent(),
+            $res404OverflowStafPassword->getContent(),
             $res404OverflowId->getContent(),
             $res404OverflowTransaksi->getContent(),
             $res404Json->getContent(),

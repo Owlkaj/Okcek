@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Pemilik\Concerns;
 
+use App\Models\Produk;
+use Closure;
 use Illuminate\Validation\Rule;
 
 trait HasProdukValidation
@@ -22,15 +24,45 @@ trait HasProdukValidation
      *
      * Kategori dan pemasok wajib berasal dari toko yang sama dengan pengguna,
      * sehingga produk tidak bisa disusun dari master data toko lain.
+     * Nama produk juga dicegah duplikat (case-insensitive & trimmed) di antara
+     * produk aktif dalam toko yang sama tanpa UNIQUE constraint DB agar aman
+     * pada data produksi yang sudah memiliki histori.
      *
      * @return array<string, array<int, mixed>>
      */
-    protected function baseProdukRules(): array
+    protected function baseProdukRules(?int $ignoreProdukId = null, bool $cekDuplikatNama = true): array
     {
         $tokoId = (int) ($this->user()?->toko_id ?? 0);
 
+        $namaRules = [
+            'required',
+            'string',
+            'max:150',
+        ];
+
+        if ($cekDuplikatNama) {
+            $namaRules[] = function (string $attribute, mixed $value, Closure $fail) use ($tokoId, $ignoreProdukId): void {
+                if (! is_string($value) || trim($value) === '') {
+                    return;
+                }
+
+                $normalizedNama = mb_strtolower(trim($value));
+
+                $exists = Produk::query()
+                    ->untukToko($tokoId)
+                    ->aktif()
+                    ->whereRaw('LOWER(TRIM(nama)) = ?', [$normalizedNama])
+                    ->when($ignoreProdukId !== null, fn ($query) => $query->whereKeyNot($ignoreProdukId))
+                    ->exists();
+
+                if ($exists) {
+                    $fail('Nama produk tersebut sudah terdaftar di daftar produk aktif toko Anda.');
+                }
+            };
+        }
+
         return [
-            'nama' => ['required', 'string', 'max:150'],
+            'nama' => $namaRules,
             'satuan' => ['required', 'string', 'max:50'],
             'stok_minimum' => ['required', 'integer', 'min:0', 'max:2147483647'],
             'kategori_id' => [

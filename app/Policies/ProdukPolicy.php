@@ -49,4 +49,13 @@ class ProdukPolicy
         return $user->isPemilik()
             && (int) $user->toko_id === (int) $produk->toko_id;
     }
+
+    /**
+     * Hanya Pemilik Toko pemilik produk tersebut yang dapat mengarsipkan atau memulihkannya.
+     */
+    public function toggleStatus(User $user, Produk $produk): bool
+    {
+        return $user->isPemilik()
+            && (int) $user->toko_id === (int) $produk->toko_id;
+    }
 }

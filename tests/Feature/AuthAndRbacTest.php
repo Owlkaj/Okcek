@@ -183,6 +183,7 @@ class AuthAndRbacTest extends TestCase
             'supplier_id' => $supplier->id,
         ])->assertForbidden();
 
+        $this->actingAs($staf)->patch("/pemilik/produk/{$produk->id}/status")->assertForbidden();
         $this->actingAs($staf)->delete("/pemilik/produk/{$produk->id}")->assertForbidden();
         $this->actingAs($staf)->post('/pemilik/kategori', ['nama' => 'Baru'])->assertForbidden();
         $this->actingAs($staf)->delete("/pemilik/kategori/{$kategori->id}")->assertForbidden();
@@ -192,8 +193,13 @@ class AuthAndRbacTest extends TestCase
             'nama' => 'Ilegal',
             'email' => 'ilegal@okcek.test',
             'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
         ])->assertForbidden();
         $this->actingAs($staf)->patch("/pemilik/staf/{$stafLain->id}/status")->assertForbidden();
+        $this->actingAs($staf)->patch("/pemilik/staf/{$stafLain->id}/password", [
+            'password' => 'rahasiaBaru123',
+            'password_confirmation' => 'rahasiaBaru123',
+        ])->assertForbidden();
 
         $this->assertDatabaseHas('produk', ['id' => $produk->id, 'nama' => $produk->nama]);
         $this->assertDatabaseHas('kategori', ['id' => $kategori->id]);

@@ -21,7 +21,7 @@ class StoreProdukRequest extends FormRequest
     /**
      * Aturan validasi pembuatan produk baru (FR-02).
      *
-     * @return array<string, array<int, string>>
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
