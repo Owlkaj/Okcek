@@ -1,7 +1,7 @@
 @props([
     'role' => null,       // 'pemilik' | 'staf' (otomatis baca auth() jika null)
     'userName' => null,
-    'shopName' => 'Toko Sinar Berkah',
+    'shopName' => null,
     'shoppingCount' => null,
     'activeMenu' => '',   // 'dasbor' | 'belanja' | 'master' | 'riwayat' | 'staf' | 'stok'
 ])
@@ -12,6 +12,9 @@
     $isOwner = $resolvedRole === 'pemilik';
 
     $displayName = $userName ?? $user?->nama ?? ($isOwner ? 'Sari Rahmawati' : 'Raka Pratama');
+    $displayShopName = filled($shopName)
+        ? $shopName
+        : (filled($namaTokoAktif ?? null) ? $namaTokoAktif : 'Okcek Inventaris UMKM');
     $roleLabel = $isOwner ? 'PEMILIK TOKO' : 'STAF GUDANG';
 
     $trimmedName = trim((string) $displayName);
@@ -121,7 +124,7 @@
             </span>
             <div class="min-w-0">
                 <p class="truncate text-xs font-bold text-[#EAFED6]">{{ $displayName }}</p>
-                <p class="truncate text-[11px] text-[#EAFED6]/75">{{ $shopName }}</p>
+                <p class="truncate text-[11px] text-[#EAFED6]/75">{{ $displayShopName }}</p>
             </div>
         </div>
 
@@ -188,7 +191,7 @@
         >
             <div class="border-b border-[#C7F45B]/20 px-3 py-2">
                 <p class="text-xs font-bold text-[#EAFED6]">{{ $displayName }}</p>
-                <p class="text-[11px] text-[#C7F45B]">{{ $shopName }}</p>
+                <p class="text-[11px] text-[#C7F45B]">{{ $displayShopName }}</p>
             </div>
 
             @if ($isOwner)

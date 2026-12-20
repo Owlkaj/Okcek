@@ -60,7 +60,7 @@
             <div class="space-y-1">
                 <h1 class="text-2xl font-bold text-[#0B1405]">Dasbor Pemilik</h1>
                 <p class="text-sm text-[#1F3D0D]">
-                    Toko Sinar Berkah · Prediksi stok aktif 30 hari terakhir
+                    {{ filled($namaTokoAktif ?? null) ? $namaTokoAktif : 'Okcek Inventaris UMKM' }} · Prediksi stok aktif 30 hari terakhir
                 </p>
             </div>
 

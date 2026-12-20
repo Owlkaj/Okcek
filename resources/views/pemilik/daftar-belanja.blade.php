@@ -40,7 +40,7 @@
                 <div class="space-y-1">
                     <x-okcek-logo variant="light" size="md" />
                     <p class="text-xs font-semibold text-[#1F3D0D]">
-                        Toko Sinar Berkah · Daftar Belanja per Pemasok
+                        {{ filled($namaTokoAktif ?? null) ? $namaTokoAktif : 'Okcek Inventaris UMKM' }} · Daftar Belanja per Pemasok
                     </p>
                 </div>
 

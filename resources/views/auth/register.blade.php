@@ -139,6 +139,30 @@
                     </div>
 
                     <div class="space-y-1.5">
+                        <label for="nama_toko" class="block text-xs font-semibold text-[#1F3D0D]">
+                            Nama Toko <span class="font-normal text-[#4A7C0E]">(opsional)</span>
+                        </label>
+                        <input
+                            id="nama_toko"
+                            name="nama_toko"
+                            type="text"
+                            value="{{ old('nama_toko') }}"
+                            maxlength="120"
+                            autocomplete="organization"
+                            placeholder="Contoh: Toko Makmur Jaya"
+                            aria-invalid="{{ $errors->has('nama_toko') ? 'true' : 'false' }}"
+                            aria-describedby="nama_toko-hint{{ $errors->has('nama_toko') ? ' nama_toko-error' : '' }}"
+                            class="w-full min-h-[44px] rounded-xl border bg-white px-3.5 py-2.5 text-sm text-[#0B1405] placeholder:text-[#4A7C0E]/60 {{ $errors->has('nama_toko') ? 'border-[1.5px] border-[#0B1405]' : 'border-[#4A7C0E]/35' }}"
+                        >
+                        <p id="nama_toko-hint" class="text-[11px] leading-4 text-[#1F3D0D]">
+                            Jika dikosongkan, otomatis memakai nama toko dari nama lengkap Anda.
+                        </p>
+                        @error('nama_toko')
+                            <p id="nama_toko-error" class="text-xs font-semibold text-[#0B1405]">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div class="space-y-1.5">
                         <label for="email" class="block text-xs font-semibold text-[#1F3D0D]">
                             Email
                         </label>
