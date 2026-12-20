@@ -207,15 +207,14 @@
                             </span>
                         </div>
 
-                        {{-- Tabel 5 Kolom (PRODUK dengan pr-4 lg:pr-6 sesuai audit morales) --}}
+                        {{-- Tabel 4 Kolom (PRODUK dengan pr-4 lg:pr-6) --}}
                         <div class="overflow-x-auto" data-lenis-prevent>
-                            <table class="w-full min-w-[760px] text-left text-sm">
+                            <table class="w-full min-w-[640px] print:min-w-0 text-left text-sm">
                                 <thead class="border-b border-[#4A7C0E]/20 bg-[#EAFED6]/65 text-[11px] font-bold uppercase tracking-wider text-[#1F3D0D]">
                                     <tr>
                                         <th scope="col" class="py-3.5 pl-5 pr-4 lg:pr-6">Produk</th>
                                         <th scope="col" class="px-4 py-3.5">Stok Kini / Min</th>
                                         <th scope="col" class="px-4 py-3.5">Estimasi Habis</th>
-                                        <th scope="col" class="px-4 py-3.5">Dasar Hitungan</th>
                                         <th scope="col" class="pl-4 pr-5 py-3.5 text-right">Saran Beli ({{ $hari }} Hr)</th>
                                     </tr>
                                 </thead>
@@ -233,20 +232,6 @@
 
                                             $outlierTanggalShort = $hasOutlier ? $formatTglShort($item['outlier']['tanggal'] ?? null) : '';
                                             $sisaTanpaOutlier = $item['outlier']['sisa_hari_tanpa_outlier'] ?? null;
-
-                                            if (in_array($statusPrediksi, ['data_belum_cukup', 'pemakaian_nol'], true)) {
-                                                $dasarHitungan = "Sesuai batas minimum ({$stokMin} - {$stokKini} = {$saranBeli} {$satuan})";
-                                            } else {
-                                                $hariEfektif = max(1, (int) ($item['hari_efektif'] ?? 30));
-                                                $totalKeluar30h = (int) ($item['total_keluar_30h'] ?? 0);
-                                                $kebutuhanPeriode = (int) ceil(round(($totalKeluar30h * $hari) / $hariEfektif, 6));
-                                                $dasarHitungan = "Butuh {$hari} hr ({$kebutuhanPeriode}) - stok ({$stokKini}) = {$saranBeli} {$satuan}";
-                                                if ($hasOutlier) {
-                                                    $dasarHitungan .= ' (opsional)';
-                                                } elseif ($statusPrediksi === 'riwayat_kurang_30_hari') {
-                                                    $dasarHitungan .= " (data {$hariEfektif} hr)";
-                                                }
-                                            }
 
                                             $estimasiLabel = match (true) {
                                                 $statusPrediksi === 'data_belum_cukup' => 'Data belum cukup',
@@ -285,9 +270,6 @@
                                                     ></span>
                                                     <span>{{ $estimasiLabel }}</span>
                                                 </span>
-                                            </td>
-                                            <td class="px-4 py-3.5 text-xs text-[#1F3D0D] okcek-tabular">
-                                                {{ $dasarHitungan }}
                                             </td>
                                             <td class="pl-4 pr-5 py-3.5 text-right okcek-tabular whitespace-nowrap">
                                                 @if ($saranBeli > 0)
